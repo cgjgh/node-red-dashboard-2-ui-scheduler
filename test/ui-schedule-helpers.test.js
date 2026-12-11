@@ -244,4 +244,225 @@ describe('ui/utils/schedule-helpers', () => {
         assert.match(calculateProgressColor(item, midpoint), /^rgb\(\d+,\d+,\d+\)$/)
         assert.equal(calculateProgressValue({}, midpoint), 0)
     })
+
+    it('handles tri-state uiOptionTimespan modes and defaults (#32)', async () => {
+        const {
+            createDefaultFormState,
+            getDefaultTimespanForType,
+            getTimespanMode,
+            validateScheduleForm
+        } = await loadHelpers()
+        const t = (key) => key
+
+        assert.equal(getTimespanMode(undefined), 'optional')
+        assert.equal(getTimespanMode({ uiOptionTimespan: true }), 'optional')
+        assert.equal(getTimespanMode({ uiOptionTimespan: 'optional' }), 'optional')
+        assert.equal(getTimespanMode({ uiOptionTimespan: false }), 'disabled')
+        assert.equal(getTimespanMode({ uiOptionTimespan: 'disabled' }), 'disabled')
+        assert.equal(getTimespanMode({ uiOptionTimespan: 'required' }), 'required')
+
+        assert.equal(getDefaultTimespanForType('time', 'daily', 'required'), 'time')
+        assert.equal(getDefaultTimespanForType('time', 'minutes', 'required'), 'duration')
+        assert.equal(getDefaultTimespanForType('solar', 'daily', 'required'), 'solar')
+        assert.equal(getDefaultTimespanForType('cron', 'daily', 'required'), 'duration')
+        assert.equal(getDefaultTimespanForType('time', 'daily', 'optional'), false)
+
+        const requiredForm = createDefaultFormState({
+            props: { topics: ['Topic 1'], uiOptionTimespan: 'required' }
+        })
+        assert.equal(requiredForm.timespan, 'time')
+        assert.equal(requiredForm.endTime, '00:05')
+        assert.equal(requiredForm.payloadType, 'true_false')
+
+        const invalidNonTimespan = validateScheduleForm({
+            form: { ...requiredForm, timespan: false, payloadType: true },
+            props: { uiOptionTimespan: 'required' },
+            schedules: [],
+            t
+        })
+        assert.equal(invalidNonTimespan.alert, true)
+        assert.equal(invalidNonTimespan.message, 'endTimeRequired')
+
+        const validTimespan = validateScheduleForm({
+            form: requiredForm,
+            props: { uiOptionTimespan: 'required' },
+            schedules: [],
+            t
+        })
+        assert.equal(validTimespan.alert, false)
+    })
+
+    it('orders days of week according to firstDayOfWeek (#38)', async () => {
+        const {
+            createDefaultFormState,
+            getOrderedDayNames,
+            sortDaysOfWeek
+        } = await loadHelpers()
+
+        assert.deepEqual(getOrderedDayNames('sunday'), [
+            'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'
+        ])
+        assert.deepEqual(getOrderedDayNames('monday'), [
+            'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'
+        ])
+        assert.deepEqual(sortDaysOfWeek(['sunday', 'wednesday', 'monday'], 'monday'), [
+            'monday', 'wednesday', 'sunday'
+        ])
+
+        const form = createDefaultFormState({
+            props: { topics: ['Topic 1'], firstDayOfWeek: 'monday' }
+        })
+        assert.equal(form.dailyDays[0], 'monday')
+        assert.equal(form.dailyDays[6], 'sunday')
+        assert.equal(form.solarDays[0], 'monday')
+        assert.equal(form.solarDays[6], 'sunday')
+    })
+
+    it('formats overview display with end times and solar clock times (#45, #68)', async () => {
+        const { buildScheduleOverviewDisplay, formatTimestampTime } = await loadHelpers()
+
+        const formattedUtc = formatTimestampTime('2026-06-01T05:15:00Z', true, 'UTC', 'en')
+        assert.equal(formattedUtc, '05:15')
+        const formatted12 = formatTimestampTime('2026-06-01T17:15:00Z', false, 'UTC', 'en')
+        assert.equal(formatted12, '5:15 PM')
+        assert.equal(formatTimestampTime('', true, 'UTC', 'en'), '')
+
+        const daysOfWeek = [
+            { value: 'monday', title: 'Monday' },
+            { value: 'tuesday', title: 'Tuesday' },
+            { value: 'wednesday', title: 'Wednesday' },
+            { value: 'thursday', title: 'Thursday' },
+            { value: 'friday', title: 'Friday' },
+            { value: 'saturday', title: 'Saturday' },
+            { value: 'sunday', title: 'Sunday' }
+        ]
+        const solarEvents = [
+            { value: 'sunrise', title: 'Sunrise' },
+            { value: 'sunset', title: 'Sunset' }
+        ]
+
+        const timeRange = buildScheduleOverviewDisplay({
+            scheduleType: 'time',
+            period: 'daily',
+            timespan: 'time',
+            time: '08:00',
+            endTime: '17:00',
+            days: ['friday', 'monday']
+        }, { use24HourFormat: true, daysOfWeek })
+        assert.deepEqual(timeRange, {
+            mode: 'structured',
+            startText: '08:00',
+            startSolar: false,
+            startTooltip: '',
+            endText: '17:00',
+            endSolar: false,
+            endTooltip: '',
+            suffix: 'Mon, Fri'
+        })
+
+        const timeDuration = buildScheduleOverviewDisplay({
+            scheduleType: 'time',
+            period: 'hourly',
+            timespan: 'duration',
+            duration: 15,
+            description: 'Every hour'
+        })
+        assert.deepEqual(timeDuration, { mode: 'text', text: 'Every hour (15m)' })
+
+        const solarSingle = buildScheduleOverviewDisplay({
+            scheduleType: 'solar',
+            solarEvent: 'sunrise',
+            offset: 10,
+            timespan: false,
+            primaryTask: { nextDate: '2026-06-01T05:10:00Z' }
+        }, { use24HourFormat: true, timeZone: 'UTC', solarEvents, daysOfWeek })
+        assert.equal(solarSingle.mode, 'structured')
+        assert.equal(solarSingle.startText, '05:10')
+        assert.equal(solarSingle.startSolar, true)
+        assert.equal(solarSingle.startTooltip, 'Sunrise (+10m)')
+        assert.equal(solarSingle.endText, '')
+
+        const solarToSolar = buildScheduleOverviewDisplay({
+            scheduleType: 'solar',
+            solarEvent: 'sunrise',
+            offset: 0,
+            timespan: 'solar',
+            solarEventEnd: 'sunset',
+            offsetEnd: -15,
+            primaryTask: { nextDate: '2026-06-01T05:00:00Z' },
+            endTask: { nextDate: '2026-06-01T19:45:00Z' }
+        }, { use24HourFormat: true, timeZone: 'UTC', solarEvents, daysOfWeek })
+        assert.equal(solarToSolar.startText, '05:00')
+        assert.equal(solarToSolar.startSolar, true)
+        assert.equal(solarToSolar.endText, '19:45')
+        assert.equal(solarToSolar.endSolar, true)
+        assert.equal(solarToSolar.endTooltip, 'Sunset (-15m)')
+
+        const solarToTime = buildScheduleOverviewDisplay({
+            scheduleType: 'solar',
+            solarEvent: 'sunrise',
+            offset: 0,
+            timespan: 'time',
+            solarEventStart: true,
+            solarEventTimespanTime: '22:00',
+            primaryTask: { nextDate: '2026-06-01T05:00:00Z' }
+        }, { use24HourFormat: true, timeZone: 'UTC', solarEvents, daysOfWeek })
+        assert.equal(solarToTime.startText, '05:00')
+        assert.equal(solarToTime.startSolar, true)
+        assert.equal(solarToTime.endText, '22:00')
+        assert.equal(solarToTime.endSolar, false)
+
+        const timeToSolar = buildScheduleOverviewDisplay({
+            scheduleType: 'solar',
+            solarEvent: 'sunset',
+            offset: 0,
+            timespan: 'time',
+            solarEventStart: false,
+            solarEventTimespanTime: '06:00',
+            endTask: { nextDate: '2026-06-01T20:00:00Z' }
+        }, { use24HourFormat: true, timeZone: 'UTC', solarEvents, daysOfWeek })
+        assert.equal(timeToSolar.startText, '06:00')
+        assert.equal(timeToSolar.startSolar, false)
+        assert.equal(timeToSolar.endText, '20:00')
+        assert.equal(timeToSolar.endSolar, true)
+
+        const disabledSolar = buildScheduleOverviewDisplay({
+            scheduleType: 'solar',
+            solarEvent: 'sunrise',
+            offset: 0,
+            timespan: false
+        }, { use24HourFormat: true, timeZone: 'UTC', solarEvents, daysOfWeek })
+        assert.equal(disabledSolar.startText, 'Sunrise')
+        assert.equal(disabledSolar.startSolar, true)
+    })
+
+    it('builds output display chips for boolean, true_false, and custom payloads (#33)', async () => {
+        const { buildScheduleOutputDisplay } = await loadHelpers()
+        const t = (key) => ({ true: 'True', false: 'False', custom: 'Custom' }[key] || key)
+        const customPayloads = [
+            { id: 'cp-1', label: 'Heat On', value: 'ON', type: 'str' },
+            { id: 'cp-2', label: 'Heat Off', value: 'OFF', type: 'str' }
+        ]
+
+        assert.deepEqual(
+            buildScheduleOutputDisplay({ timespan: false, payloadType: true, payloadValue: true }, customPayloads, t),
+            { kind: 'boolean', startLabel: 'True', startColor: 'green' }
+        )
+        assert.deepEqual(
+            buildScheduleOutputDisplay({ timespan: false, payloadType: false, payloadValue: false }, customPayloads, t),
+            { kind: 'boolean', startLabel: 'False', startColor: 'red' }
+        )
+        assert.deepEqual(
+            buildScheduleOutputDisplay({ timespan: 'time', payloadType: 'true_false', payloadValue: true, endPayloadValue: false }, customPayloads, t),
+            { kind: 'true_false', startLabel: 'True', startColor: 'green', endLabel: 'False', endColor: 'red' }
+        )
+        assert.deepEqual(
+            buildScheduleOutputDisplay({ timespan: false, payloadType: 'custom', payloadValue: 'cp-1' }, customPayloads, t),
+            { kind: 'custom', startLabel: 'Heat On', startColor: 'blue' }
+        )
+        assert.deepEqual(
+            buildScheduleOutputDisplay({ timespan: 'time', payloadType: 'custom', payloadValue: 'cp-1', endPayloadValue: 'cp-2' }, customPayloads, t),
+            { kind: 'custom', startLabel: 'Heat On', startColor: 'blue', endLabel: 'Heat Off', endColor: 'blue' }
+        )
+    })
 })

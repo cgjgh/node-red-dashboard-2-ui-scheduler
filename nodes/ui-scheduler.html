@@ -399,6 +399,7 @@ copies or substantial portions of the Software.
                 locale: { value: 'en' },
                 timeZone: { value: '' },
                 use24HourFormat: { value: false },
+                firstDayOfWeek: { value: 'sunday' },
                 storeName: { value: 'local_file_system' },
                 commandResponseMsgOutput: { value: 'fanOut' },
                 defaultLocation: { value: '' },
@@ -603,7 +604,7 @@ copies or substantial portions of the Software.
                     value: true
                 },
                 uiOptionTimespan: {
-                    value: true
+                    value: 'optional'
                 },
                 uiOptionCustomOutput: {
                     value: true
@@ -1986,12 +1987,17 @@ copies or substantial portions of the Software.
                 }
 
                 // Additional Options
+                $('#node-input-firstDayOfWeek').val(this.firstDayOfWeek || 'sunday');
                 if (this.uiOptionTopic === undefined) {
                     $('#node-input-uiOptionTopic').prop('checked', true);
                 }
-                if (this.uiOptionTimespan === undefined) {
-                    $('#node-input-uiOptionTimespan').prop('checked', true);
+                let timespanOptionValue = 'optional';
+                if (this.uiOptionTimespan === false || this.uiOptionTimespan === 'disabled') {
+                    timespanOptionValue = 'disabled';
+                } else if (this.uiOptionTimespan === 'required') {
+                    timespanOptionValue = 'required';
                 }
+                $('#node-input-uiOptionTimespan').val(timespanOptionValue);
                 if (this.uiOptionCustomOutput === undefined) {
                     $('#node-input-uiOptionCustomOutput').prop('checked', true);
                 }
@@ -2425,6 +2431,22 @@ copies or substantial portions of the Software.
         </div>
 
         <div class="form-row ui-scheduler-form-row">
+            <label for="node-input-firstDayOfWeek">
+                <i class="fa fa-calendar"></i>
+                <span data-i18n="ui-scheduler.label.firstDayOfWeek"></span>
+            </label>
+            <select id="node-input-firstDayOfWeek">
+                <option value="sunday" data-i18n="ui-scheduler.days.sunday"></option>
+                <option value="monday" data-i18n="ui-scheduler.days.monday"></option>
+                <option value="tuesday" data-i18n="ui-scheduler.days.tuesday"></option>
+                <option value="wednesday" data-i18n="ui-scheduler.days.wednesday"></option>
+                <option value="thursday" data-i18n="ui-scheduler.days.thursday"></option>
+                <option value="friday" data-i18n="ui-scheduler.days.friday"></option>
+                <option value="saturday" data-i18n="ui-scheduler.days.saturday"></option>
+            </select>
+        </div>
+
+        <div class="form-row ui-scheduler-form-row">
         <label for="node-input-defaultLocation">
             <i class="fa fa-map-marker"></i>
             <span data-i18n="ui-scheduler.label.defaultLocation"></span>
@@ -2650,8 +2672,12 @@ copies or substantial portions of the Software.
                                 <label for="node-input-uiOptionTimespan">
                                     <span data-i18n="ui-scheduler.label.uiOptionTimespan"></span>
                                 </label>
-                                <input type="checkbox" id="node-input-uiOptionTimespan" name="timespanOption"
-                                    style="display: inline-block; width: 20px; margin: 0px 0px 0px 4px;">
+                                <select id="node-input-uiOptionTimespan" name="timespanOption"
+                                    style="display: inline-block; width: auto; margin: 0px 0px 0px 4px;">
+                                    <option value="optional" data-i18n="ui-scheduler.label.uiOptionTimespanOptional"></option>
+                                    <option value="required" data-i18n="ui-scheduler.label.uiOptionTimespanRequired"></option>
+                                    <option value="disabled" data-i18n="ui-scheduler.label.uiOptionTimespanDisabled"></option>
+                                </select>
                             </div>
                     
                             <div class="form-row ui-scheduler-advanced-options-form-row">

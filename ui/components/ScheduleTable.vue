@@ -50,6 +50,68 @@
             </v-chip>
         </template>
 
+        <template #item.description="{ item }">
+            <span
+                v-if="getOverviewDisplay(item).mode === 'text'"
+                data-cy="schedule-row-description"
+            >{{ getOverviewDisplay(item).text }}</span>
+            <span
+                v-else
+                data-cy="schedule-row-description"
+                class="d-inline-flex align-center flex-wrap ga-1"
+            >
+                <v-tooltip
+                    v-if="getOverviewDisplay(item).startSolar"
+                    :text="getOverviewDisplay(item).startTooltip"
+                    location="top"
+                >
+                    <template #activator="{ props: tipProps }">
+                        <span v-bind="tipProps" class="d-inline-flex align-center">
+                            <v-icon size="small" color="amber-darken-2" class="mr-1" data-cy="solar-time-icon">mdi-weather-sunny</v-icon>
+                            {{ getOverviewDisplay(item).startText }}
+                        </span>
+                    </template>
+                </v-tooltip>
+                <span v-else>{{ getOverviewDisplay(item).startText }}</span>
+
+                <template v-if="getOverviewDisplay(item).endText">
+                    <span class="mx-1">–</span>
+                    <v-tooltip
+                        v-if="getOverviewDisplay(item).endSolar"
+                        :text="getOverviewDisplay(item).endTooltip"
+                        location="top"
+                    >
+                        <template #activator="{ props: tipProps }">
+                            <span v-bind="tipProps" class="d-inline-flex align-center">
+                                <v-icon size="small" color="amber-darken-2" class="mr-1" data-cy="solar-time-icon">mdi-weather-sunny</v-icon>
+                                {{ getOverviewDisplay(item).endText }}
+                            </span>
+                        </template>
+                    </v-tooltip>
+                    <span v-else>{{ getOverviewDisplay(item).endText }}</span>
+                </template>
+
+                <span
+                    v-if="getOverviewDisplay(item).suffix"
+                    class="text-medium-emphasis ml-1"
+                >{{ getOverviewDisplay(item).suffix }}</span>
+            </span>
+        </template>
+
+        <template #item.output="{ item }">
+            <div data-cy="schedule-row-output" class="d-inline-flex align-center ga-1">
+                <v-chip size="small" density="compact" :color="getOutputDisplay(item).startColor">
+                    {{ getOutputDisplay(item).startLabel }}
+                </v-chip>
+                <template v-if="getOutputDisplay(item).endLabel">
+                    <span>→</span>
+                    <v-chip size="small" density="compact" :color="getOutputDisplay(item).endColor">
+                        {{ getOutputDisplay(item).endLabel }}
+                    </v-chip>
+                </template>
+            </div>
+        </template>
+
         <template #item.action="{ item }">
             <div style="padding-right: 0; margin-right: 0; width: fit-content">
                 <template v-if="item.isStatic">
@@ -78,6 +140,8 @@
                             :item="item"
                             :now="now"
                             :use24HourFormat="use24HourFormat"
+                            :customPayloads="customPayloads"
+                            :firstDayOfWeek="firstDayOfWeek"
                             :months="months"
                             :daysOfWeek="daysOfWeek"
                             :solarEvents="solarEvents"
@@ -97,6 +161,8 @@
 </template>
 
 <script>
+import { buildScheduleOutputDisplay, buildScheduleOverviewDisplay } from '../utils/schedule-helpers.mjs'
+
 import ScheduleDetailsCard from './ScheduleDetailsCard.vue'
 
 export default {
@@ -125,6 +191,22 @@ export default {
             type: Boolean,
             default: true
         },
+        timeZone: {
+            type: String,
+            default: ''
+        },
+        locale: {
+            type: String,
+            default: 'en'
+        },
+        customPayloads: {
+            type: Array,
+            default: () => []
+        },
+        firstDayOfWeek: {
+            type: String,
+            default: 'sunday'
+        },
         months: {
             type: Array,
             default: () => []
@@ -149,6 +231,19 @@ export default {
                 class: this.expanded.includes(item.name) ? 'highlighted-row' : '',
                 'data-cy': 'schedule-row'
             }
+        },
+        getOverviewDisplay (item) {
+            return buildScheduleOverviewDisplay(item, {
+                use24HourFormat: this.use24HourFormat,
+                timeZone: this.timeZone,
+                locale: this.locale,
+                solarEvents: this.solarEvents,
+                daysOfWeek: this.daysOfWeek,
+                t: this.t
+            })
+        },
+        getOutputDisplay (item) {
+            return buildScheduleOutputDisplay(item, this.customPayloads, this.t)
         }
     }
 }

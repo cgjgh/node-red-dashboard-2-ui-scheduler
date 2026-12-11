@@ -32,6 +32,9 @@ Specify the timezone for schedule calculations:
 ### 24-Hour Format
 Toggle between 24-hour (`14:00`) and 12-hour (`2:00 PM`) time formats.
 
+### First Day of Week
+Choose which day starts the week (`Sunday` through `Saturday`, default `Sunday`). This controls day ordering in schedule selectors, defaults, and expanded schedule details.
+
 ---
 
 ## Location Settings
@@ -100,6 +103,12 @@ Define reusable payloads that can be selected when creating schedules:
 ---
 
 ## Advanced Settings
+
+### Timespan
+Control how timespans (end time / duration) are presented in the Dashboard UI:
+- **Optional** *(default)*: Users can choose between single-trigger events and timespans.
+- **Required**: Forces all new schedules to include an end time or duration (hides the `None` option for a streamlined form).
+- **Disabled**: Hides timespan options so only single-trigger schedules can be created.
 
 ### Use New Time Picker
 Enable or disable the modern time picker interface in the Dashboard UI.

@@ -1,13 +1,13 @@
 <template>
     <v-row
-        v-if="((form.period === 'minutes' || form.period === 'hourly') || form.scheduleType === 'solar' || form.scheduleType === 'cron') && uiProps.uiOptionTimespan"
+        v-if="((form.period === 'minutes' || form.period === 'hourly') || form.scheduleType === 'solar' || form.scheduleType === 'cron') && timespanMode !== 'disabled'"
         justify="center"
         no-gutters
     >
         <v-col cols="12" class="d-flex justify-center">
             <v-label>{{ t('timespan') }}</v-label>
         </v-col>
-        <v-col cols="12" class="d-flex justify-center mb-5">
+        <v-col v-if="timespanMode === 'optional' || form.scheduleType === 'solar'" cols="12" class="d-flex justify-center mb-5">
             <v-btn-toggle
                 :model-value="form.timespan"
                 class="scheduler-button"
@@ -18,7 +18,7 @@
                 rounded="xl"
                 @update:model-value="updateField('timespan', $event)"
             >
-                <v-btn prepend-icon="mdi-circle-off-outline" :value="false">{{ t('none') }}</v-btn>
+                <v-btn v-if="timespanMode !== 'required'" prepend-icon="mdi-circle-off-outline" :value="false">{{ t('none') }}</v-btn>
                 <v-btn prepend-icon="mdi-timer-sand-complete" value="duration">{{ t('duration') }}</v-btn>
                 <v-btn v-if="form.scheduleType === 'solar'" prepend-icon="mdi-clock-time-four-outline" value="time">
                     {{ t('time') }}
@@ -134,7 +134,7 @@
 </template>
 
 <script>
-import { formatTime, updateTimeHour } from '../utils/schedule-helpers.mjs'
+import { formatTime, getTimespanMode, updateTimeHour } from '../utils/schedule-helpers.mjs'
 
 export default {
     name: 'TimespanFields',
@@ -177,6 +177,9 @@ export default {
     computed: {
         formattedSolarTime () {
             return formatTime(this.form.solarEventTimespanTime, this.uiProps.use24HourFormat)
+        },
+        timespanMode () {
+            return getTimespanMode(this.uiProps)
         }
     },
     methods: {

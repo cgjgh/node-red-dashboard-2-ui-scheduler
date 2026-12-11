@@ -64,7 +64,11 @@
       "future": "tra {time}",
       "past": "fa {time}",
       "never": "Mai",
-      "lessThanASecond": "Meno di un secondo"
+      "lessThanASecond": "Meno di un secondo",
+      "firstDayOfWeek": "Primo giorno della settimana",
+      "uiOptionTimespanOptional": "Opzionale",
+      "uiOptionTimespanRequired": "Obbligatorio",
+      "uiOptionTimespanDisabled": "Disabilitato"
     },
     "days": {
       "sunday": "Domenica",

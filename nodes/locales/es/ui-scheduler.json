@@ -64,7 +64,11 @@
       "future": "en {time}",
       "past": "hace {time}",
       "never": "Nunca",
-      "lessThanASecond": "Menos de un segundo"
+      "lessThanASecond": "Menos de un segundo",
+      "firstDayOfWeek": "Primer día de la semana",
+      "uiOptionTimespanOptional": "Opcional",
+      "uiOptionTimespanRequired": "Obligatorio",
+      "uiOptionTimespanDisabled": "Deshabilitado"
     },
     "days": {
       "sunday": "Domingo",

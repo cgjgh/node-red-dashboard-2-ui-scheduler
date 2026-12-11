@@ -79,6 +79,7 @@ module.exports = function (RED) {
         node.outputField = config.outputField || 'payload'
         node.timeZone = config.timeZone
         node.use24HourFormat = config.use24HourFormat
+        config.firstDayOfWeek = config.firstDayOfWeek || 'sunday'
 
         node.options = config.options
         node.commandResponseMsgOutput = config.commandResponseMsgOutput || 'output1'
