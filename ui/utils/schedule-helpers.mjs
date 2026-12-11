@@ -154,9 +154,44 @@ export function getChipColor (day) {
     return CHIP_COLORS[day]
 }
 
-export function sortDaysOfWeek (days) {
+export function getTimespanMode (props) {
+    if (props?.uiOptionTimespan === false || props?.uiOptionTimespan === 'disabled') {
+        return 'disabled'
+    }
+    if (props?.uiOptionTimespan === 'required') {
+        return 'required'
+    }
+    return 'optional'
+}
+
+export function getDefaultTimespanForType (scheduleType, period, timespanMode) {
+    if (timespanMode !== 'required') {
+        return false
+    }
+    if (scheduleType === 'time') {
+        return ['minutes', 'hourly'].includes(period) ? 'duration' : 'time'
+    }
+    if (scheduleType === 'solar') {
+        return 'solar'
+    }
+    if (scheduleType === 'cron') {
+        return 'duration'
+    }
+    return false
+}
+
+export function getOrderedDayNames (firstDayOfWeek = 'sunday') {
+    const idx = DAY_NAMES.indexOf(firstDayOfWeek)
+    if (idx <= 0) {
+        return [...DAY_NAMES]
+    }
+    return [...DAY_NAMES.slice(idx), ...DAY_NAMES.slice(0, idx)]
+}
+
+export function sortDaysOfWeek (days, firstDayOfWeek = 'sunday') {
     if (!Array.isArray(days)) return []
-    return [...days].sort((a, b) => DAY_NAMES.indexOf(a) - DAY_NAMES.indexOf(b))
+    const ordered = getOrderedDayNames(firstDayOfWeek)
+    return [...days].sort((a, b) => ordered.indexOf(a) - ordered.indexOf(b))
 }
 
 export function getCustomPayloadTitle (item) {
@@ -264,6 +299,11 @@ export function createDefaultFormState ({ props = {}, schedules = [], selectedTo
     let newName = baseScheduleName
     let index = 2
     const uiOptions = getDefaultUIOptions(props)
+    const orderedDays = getOrderedDayNames(props.firstDayOfWeek)
+    const timespanMode = getTimespanMode(props)
+    const scheduleType = uiOptions.scheduleType || 'time'
+    const period = uiOptions.period || 'daily'
+    const defaultTimespan = getDefaultTimespanForType(scheduleType, period, timespanMode)
 
     if (Array.isArray(schedules)) {
         while (schedules.some(schedule => schedule.name === newName)) {
@@ -283,9 +323,9 @@ export function createDefaultFormState ({ props = {}, schedules = [], selectedTo
         enabled: true,
         invalid: false,
         topic,
-        scheduleType: uiOptions.scheduleType || 'time',
-        period: uiOptions.period || 'daily',
-        dailyDays: [...DAY_NAMES],
+        scheduleType,
+        period,
+        dailyDays: [...orderedDays],
         weeklyDays: ['monday'],
         monthlyDays: [1],
         yearlyDay: 1,
@@ -298,21 +338,21 @@ export function createDefaultFormState ({ props = {}, schedules = [], selectedTo
         offset: 0,
         solarEventEnd: 'sunset',
         offsetEnd: 0,
-        solarDays: [...DAY_NAMES],
+        solarDays: [...orderedDays],
         solarShowMore: [],
         solarEventStart: true,
         solarEventTimespanTime: '00:00',
         cronValue: '*/5 * * * *',
-        timespan: false,
+        timespan: defaultTimespan,
         duration: 1,
         payloadValue: true,
-        payloadType: true,
+        payloadType: defaultTimespan !== false ? 'true_false' : true,
         customPayloadStart: null,
         customPayloadEnd: null
     }
 }
 
-function matchCustomPayload (customPayloads, rawValue) {
+export function matchCustomPayload (customPayloads, rawValue) {
     if (!Array.isArray(customPayloads) || rawValue === undefined || rawValue === null) {
         return null
     }
@@ -494,6 +534,10 @@ export function validateScheduleForm ({ form, props = {}, schedules = [], curren
         }
     }
 
+    if (getTimespanMode(props) === 'required' && !isTimespanSchedule(form)) {
+        return { alert: true, message: t('endTimeRequired') }
+    }
+
     if (form.payloadType === null) {
         return { alert: true, message: t('outputValueRequired') }
     }
@@ -628,4 +672,225 @@ export function calculateProgressColor (item, now) {
     const progress = calculateProgressValue(item, now) / 100
     const hue = (progress * 120) / 360
     return hsvToRgb(hue, 1, 1)
+}
+
+export function formatTimestampTime (isoDate, use24HourFormat = true, timeZone = '', locale = 'en') {
+    if (!isoDate) return ''
+    const date = new Date(isoDate)
+    if (Number.isNaN(date.getTime())) return ''
+
+    const baseOpts = {
+        hour: use24HourFormat ? '2-digit' : 'numeric',
+        minute: '2-digit',
+        hourCycle: use24HourFormat ? 'h23' : 'h12'
+    }
+    try {
+        return new Intl.DateTimeFormat(locale || 'en', timeZone ? { ...baseOpts, timeZone } : baseOpts).format(date)
+    } catch (e) {
+        return new Intl.DateTimeFormat(locale || 'en', baseOpts).format(date)
+    }
+}
+
+function formatSolarTooltip (eventKey, offset, solarEvents, t) {
+    const found = Array.isArray(solarEvents) ? solarEvents.find(e => e.value === eventKey) : null
+    const label = found ? found.title : t(eventKey || '')
+    const numericOffset = Number(offset)
+    if (Number.isFinite(numericOffset) && numericOffset !== 0) {
+        const sign = numericOffset > 0 ? '+' : ''
+        return `${label} (${sign}${numericOffset}m)`
+    }
+    return label
+}
+
+function formatCompactDaysSuffix (days, daysOfWeek, t) {
+    if (!Array.isArray(days) || days.length === 0 || days.length >= 7) {
+        return ''
+    }
+    const orderList = Array.isArray(daysOfWeek) && daysOfWeek.length > 0
+        ? daysOfWeek.map(d => d.value)
+        : DAY_NAMES
+    const sorted = [...days].sort((a, b) => orderList.indexOf(a) - orderList.indexOf(b))
+    return sorted
+        .map(day => {
+            const match = Array.isArray(daysOfWeek) ? daysOfWeek.find(d => d.value === day) : null
+            const title = match ? match.title : t(day)
+            return String(title || day).slice(0, 3)
+        })
+        .join(', ')
+}
+
+export function buildScheduleOverviewDisplay (item, { use24HourFormat = true, timeZone = '', locale = 'en', solarEvents = [], daysOfWeek = [], t = (k) => k } = {}) {
+    if (!item || typeof item !== 'object') {
+        return { mode: 'text', text: '' }
+    }
+
+    if (item.scheduleType === 'solar') {
+        const getSolarLabel = (eventKey) => {
+            const found = Array.isArray(solarEvents) ? solarEvents.find(e => e.value === eventKey) : null
+            return found ? found.title : t(eventKey || '')
+        }
+
+        let startText = ''
+        let startSolar = false
+        let startTooltip = ''
+        let endText = ''
+        let endSolar = false
+        let endTooltip = ''
+        const suffixParts = []
+
+        if (item.timespan === 'time' && item.solarEventStart === false) {
+            startText = formatTime(item.solarEventTimespanTime, use24HourFormat)
+        } else {
+            startSolar = true
+            startTooltip = formatSolarTooltip(item.solarEvent, item.offset, solarEvents, t)
+            startText = formatTimestampTime(item.primaryTask?.nextDate, use24HourFormat, timeZone, locale) ||
+                getSolarLabel(item.solarEvent)
+        }
+
+        if (item.timespan === 'solar') {
+            endSolar = true
+            endTooltip = formatSolarTooltip(item.solarEventEnd, item.offsetEnd, solarEvents, t)
+            endText = formatTimestampTime(item.endTask?.nextDate, use24HourFormat, timeZone, locale) ||
+                getSolarLabel(item.solarEventEnd)
+        } else if (item.timespan === 'time') {
+            if (item.solarEventStart === false) {
+                endSolar = true
+                endTooltip = formatSolarTooltip(item.solarEvent, item.offset, solarEvents, t)
+                endText = formatTimestampTime(item.endTask?.nextDate, use24HourFormat, timeZone, locale) ||
+                    getSolarLabel(item.solarEvent)
+            } else {
+                endText = formatTime(item.solarEventTimespanTime, use24HourFormat)
+            }
+        } else if (item.timespan === 'duration' && item.duration) {
+            const computedEnd = formatTimestampTime(item.endTask?.nextDate, use24HourFormat, timeZone, locale)
+            if (computedEnd) {
+                endText = computedEnd
+            }
+            suffixParts.push(`(${item.duration}m)`)
+        }
+
+        const daysSuffix = formatCompactDaysSuffix(item.solarDays, daysOfWeek, t)
+        if (daysSuffix) {
+            suffixParts.push(daysSuffix)
+        }
+
+        return {
+            mode: 'structured',
+            startText,
+            startSolar,
+            startTooltip,
+            endText,
+            endSolar,
+            endTooltip,
+            suffix: suffixParts.join(' · ')
+        }
+    }
+
+    if (item.scheduleType === 'time') {
+        if (item.timespan === 'time' && item.time && item.endTime) {
+            const startText = formatTime(item.time, use24HourFormat)
+            const endText = formatTime(item.endTime, use24HourFormat)
+            let suffix = ''
+
+            if (item.period === 'daily' || item.period === 'weekly') {
+                suffix = formatCompactDaysSuffix(item.days, daysOfWeek, t)
+            } else if (item.period === 'monthly' && Array.isArray(item.days) && item.days.length > 0) {
+                suffix = item.days.map(d => d === 'Last' ? t('lastDay') : d).join(', ')
+            } else if (item.period === 'yearly') {
+                const monthTitle = item.month ? t(item.month) : ''
+                const dayTitle = Array.isArray(item.days) && item.days.length > 0 ? item.days[0] : ''
+                suffix = [monthTitle, dayTitle].filter(Boolean).join(' ')
+            }
+
+            return {
+                mode: 'structured',
+                startText,
+                startSolar: false,
+                startTooltip: '',
+                endText,
+                endSolar: false,
+                endTooltip: '',
+                suffix
+            }
+        }
+
+        if (item.timespan === 'duration' && item.duration) {
+            return {
+                mode: 'text',
+                text: `${item.description || ''} (${item.duration}m)`.trim()
+            }
+        }
+
+        return { mode: 'text', text: item.description || '' }
+    }
+
+    if (item.timespan === 'duration' && item.duration) {
+        return {
+            mode: 'text',
+            text: `${item.description || ''} (${item.duration}m)`.trim()
+        }
+    }
+
+    return { mode: 'text', text: item.description || '' }
+}
+
+export function buildScheduleOutputDisplay (item, customPayloads = [], t = (k) => k) {
+    const hasTimespan = item?.timespan !== false && item?.timespan !== undefined && item?.timespan !== null
+
+    if (item?.payloadType === 'custom') {
+        const startMatch = matchCustomPayload(customPayloads, item.payloadValue)
+        const startTitle = startMatch ? getCustomPayloadTitle(startMatch) : t('custom')
+        const startLabel = startTitle === 0 ? '0' : (startTitle || t('custom'))
+
+        if (hasTimespan && item.endPayloadValue !== undefined && item.endPayloadValue !== null) {
+            const endMatch = matchCustomPayload(customPayloads, item.endPayloadValue)
+            const endTitle = endMatch ? getCustomPayloadTitle(endMatch) : t('custom')
+            const endLabel = endTitle === 0 ? '0' : (endTitle || t('custom'))
+            return {
+                kind: 'custom',
+                startLabel: String(startLabel),
+                startColor: 'blue',
+                endLabel: String(endLabel),
+                endColor: 'blue'
+            }
+        }
+
+        return {
+            kind: 'custom',
+            startLabel: String(startLabel),
+            startColor: 'blue'
+        }
+    }
+
+    if (hasTimespan && item?.payloadType === 'true_false') {
+        return {
+            kind: 'true_false',
+            startLabel: t('true'),
+            startColor: 'green',
+            endLabel: t('false'),
+            endColor: 'red'
+        }
+    }
+
+    if (item?.payloadValue === true) {
+        return {
+            kind: 'boolean',
+            startLabel: t('true'),
+            startColor: 'green'
+        }
+    }
+
+    if (item?.payloadValue === false) {
+        return {
+            kind: 'boolean',
+            startLabel: t('false'),
+            startColor: 'red'
+        }
+    }
+
+    return {
+        kind: 'custom',
+        startLabel: t('custom'),
+        startColor: 'blue'
+    }
 }

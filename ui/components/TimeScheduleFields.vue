@@ -273,7 +273,7 @@
             </v-col>
         </v-row>
 
-        <v-row v-if="form.period !== 'minutes' && form.period !== 'hourly' && uiProps.uiOptionTimespan" justify="center" no-gutters>
+        <v-row v-if="form.period !== 'minutes' && form.period !== 'hourly' && timespanMode === 'optional'" justify="center" no-gutters>
             <v-col cols="12" class="d-flex justify-center">
                 <v-label>{{ t('timespan') }}</v-label>
             </v-col>
@@ -301,7 +301,7 @@
 </template>
 
 <script>
-import { formatTime, generateNumberArray, getChipColor, updateTimeHour } from '../utils/schedule-helpers.mjs'
+import { formatTime, generateNumberArray, getChipColor, getTimespanMode, updateTimeHour } from '../utils/schedule-helpers.mjs'
 
 export default {
     name: 'TimeScheduleFields',
@@ -354,6 +354,9 @@ export default {
         },
         formattedEndTime () {
             return formatTime(this.form.endTime, this.uiProps.use24HourFormat)
+        },
+        timespanMode () {
+            return getTimespanMode(this.uiProps)
         }
     },
     methods: {

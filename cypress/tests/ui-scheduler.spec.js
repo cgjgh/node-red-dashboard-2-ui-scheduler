@@ -249,4 +249,121 @@ describe('UIScheduler Component', () => {
         })
         cy.checkOutput('lastTopic1Payload', false)
     })
+
+    it('should enforce mandatory timespan when uiOptionTimespan is required (#32)', () => {
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: '33ac17d273a52d97',
+                mode: 'merge',
+                data: {
+                    uiOptionTimespan: 'required'
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-dialog"]').should('be.visible')
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Mandatory Span')
+
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-field', 'Start Time').scrollIntoView()
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-field', 'Start Time').should('be.visible')
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-field', 'End Time').scrollIntoView()
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-field', 'End Time').should('be.visible')
+        cy.get('[data-cy="schedule-dialog"]').contains('button', 'None').should('not.exist')
+
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Mandatory Span').within(() => {
+            cy.get('[data-cy="schedule-row-output"]').should('contain.text', 'True').and('contain.text', 'False')
+        })
+    })
+
+    it('should respect firstDayOfWeek ordering in schedule form (#38)', () => {
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: '33ac17d273a52d97',
+                mode: 'merge',
+                data: {
+                    firstDayOfWeek: 'monday'
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-dialog"]').should('be.visible')
+
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-select', 'Select Days').within(() => {
+            cy.get('.v-chip').first().should('contain.text', 'Monday')
+            cy.get('.v-chip').last().should('contain.text', 'Sunday')
+        })
+    })
+
+    it('should display end time and output column in schedule overview (#45, #33)', () => {
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: '33ac17d273a52d97',
+                mode: 'merge',
+                data: {
+                    use24HourFormat: true
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Work Hours')
+        cy.get('[data-cy="schedule-dialog"]').contains('button', 'End Time').click()
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-field', 'Start Time').find('input').type('08:00')
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-field', 'End Time').find('input').type('17:00')
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Work Hours').within(() => {
+            cy.get('[data-cy="schedule-row-description"]')
+                .should('contain.text', '08:00')
+                .and('contain.text', '17:00')
+            cy.get('[data-cy="schedule-row-output"]')
+                .should('contain.text', 'True')
+                .and('contain.text', 'False')
+        })
+    })
+
+    it('should display solar clock times with sun icon in overview (#68)', () => {
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: '33ac17d273a52d97',
+                mode: 'merge',
+                data: {
+                    defaultLocation: '52.52,13.405',
+                    defaultLocationType: 'fixed',
+                    use24HourFormat: true
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Solar Span')
+        cy.get('[data-cy="schedule-dialog"]').contains('button', 'Solar').click()
+        cy.get('[data-cy="schedule-dialog"] button').filter(':contains("Solar")').should('have.length', 2).last().click()
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Solar Span').within(() => {
+            cy.get('[data-cy="solar-time-icon"]').should('have.length', 2)
+            cy.get('[data-cy="schedule-row-description"]').invoke('text').should('match', /\d{2}:\d{2}\s*–\s*\d{2}:\d{2}/)
+        })
+    })
 })

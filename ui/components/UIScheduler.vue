@@ -21,6 +21,10 @@
             :items="filteredSchedules"
             :now="now"
             :use24HourFormat="Boolean(props.use24HourFormat)"
+            :timeZone="props.timeZone || ''"
+            :locale="locale"
+            :customPayloads="customPayloads"
+            :firstDayOfWeek="props.firstDayOfWeek || 'sunday'"
             :months="months"
             :daysOfWeek="daysOfWeek"
             :solarEvents="solarEvents"
@@ -100,14 +104,16 @@ import { mapState } from 'vuex'
 
 import { getLocaleMessages, translate } from '../utils/i18n.js'
 import {
-    DAY_NAMES,
     MONTH_NAMES,
     SOLAR_EVENT_NAMES,
     buildSchedulePayload,
     computeEndTimeFromStart,
     createDefaultFormState,
     generateNumberArray,
+    getDefaultTimespanForType,
     getMaxDaysInMonth,
+    getOrderedDayNames,
+    getTimespanMode,
     isTimespanSchedule,
     populateFormFromSchedule,
     sortDaysOfWeek,
@@ -287,14 +293,17 @@ export default {
             })
         },
         filteredHeaders () {
-            return this.$vuetify.display.xs
-                ? this.headers.map(header => {
+            if (!this.$vuetify.display.xs) {
+                return this.headers
+            }
+            return this.headers
+                .filter(header => header.key !== 'output')
+                .map(header => {
                     if (header.key === 'name') {
                         return { title: '#', align: 'start', key: 'rowNumber', width: '0%' }
                     }
                     return header
                 })
-                : this.headers
         },
         isTimespan () {
             return isTimespanSchedule(this.form)
@@ -331,6 +340,7 @@ export default {
             return [
                 { title: this.t('name'), align: 'start', key: 'name' },
                 { title: this.t('description'), align: 'start', key: 'description' },
+                { title: this.t('output'), align: 'center', key: 'output', sortable: false },
                 { title: this.t('enabled'), align: 'center', key: 'action' }
             ]
         },
@@ -338,7 +348,7 @@ export default {
             return MONTH_NAMES.map(month => ({ title: this.t(month), value: month }))
         },
         daysOfWeek () {
-            return DAY_NAMES.map(day => ({ title: this.t(day), value: day }))
+            return getOrderedDayNames(this.props.firstDayOfWeek).map(day => ({ title: this.t(day), value: day }))
         },
         solarEvents () {
             return SOLAR_EVENT_NAMES.map(event => ({ title: this.t(event), value: event }))
@@ -550,19 +560,20 @@ export default {
         },
         handleFormFieldUpdate (field, value) {
             if (field === 'dailyDays' && Array.isArray(value) && this.form.period === 'daily' && this.form.scheduleType === 'time') {
-                this.form.dailyDays = sortDaysOfWeek(value)
+                this.form.dailyDays = sortDaysOfWeek(value, this.props.firstDayOfWeek)
                 return
             }
             if (field === 'weeklyDays' && Array.isArray(value) && this.form.period === 'weekly' && this.form.scheduleType === 'time') {
-                this.form.weeklyDays = sortDaysOfWeek(value)
+                this.form.weeklyDays = sortDaysOfWeek(value, this.props.firstDayOfWeek)
                 return
             }
             if (field === 'solarDays' && Array.isArray(value) && this.form.scheduleType === 'solar') {
-                this.form.solarDays = sortDaysOfWeek(value)
+                this.form.solarDays = sortDaysOfWeek(value, this.props.firstDayOfWeek)
                 return
             }
 
             this.form[field] = value
+            const timespanMode = getTimespanMode(this.props)
 
             if (field === 'yearlyMonth') {
                 const maxDays = getMaxDaysInMonth(value)
@@ -572,24 +583,42 @@ export default {
             } else if (field === 'minutesInterval') {
                 if (this.form.period === 'minutes' && !this.durationItems.includes(value - 1)) {
                     this.form.duration = null
-                    this.form.timespan = false
+                    this.form.timespan = timespanMode === 'required' ? 'duration' : false
                 }
             } else if (field === 'scheduleType') {
                 if (value === 'cron') {
                     this.getCronDescription(this.form.cronValue)
-                    if (this.form.timespan === 'time') {
-                        this.form.timespan = false
+                }
+                if (timespanMode === 'required') {
+                    if (value === 'time') {
+                        this.form.timespan = ['minutes', 'hourly'].includes(this.form.period) ? 'duration' : 'time'
+                        if (this.form.timespan === 'time' && !this.form.endTime) {
+                            this.form.endTime = computeEndTimeFromStart(this.form.time, 'time')
+                        }
+                    } else if (value === 'cron') {
+                        this.form.timespan = 'duration'
+                    } else if (value === 'solar' && !['duration', 'time', 'solar'].includes(this.form.timespan)) {
+                        this.form.timespan = 'solar'
                     }
-                } else if (value === 'time') {
-                    if (['daily', 'weekly', 'monthly', 'yearly'].includes(this.form.period) && this.form.timespan === 'duration') {
+                } else {
+                    if (value === 'cron' && this.form.timespan === 'time') {
                         this.form.timespan = false
-                    } else if (['minutes', 'hourly'].includes(this.form.period) && this.form.timespan === 'time') {
-                        this.form.timespan = false
+                    } else if (value === 'time') {
+                        if (['daily', 'weekly', 'monthly', 'yearly'].includes(this.form.period) && this.form.timespan === 'duration') {
+                            this.form.timespan = false
+                        } else if (['minutes', 'hourly'].includes(this.form.period) && this.form.timespan === 'time') {
+                            this.form.timespan = false
+                        }
                     }
                 }
             } else if (field === 'period') {
                 if (this.form.scheduleType === 'time') {
-                    if (['daily', 'weekly', 'monthly', 'yearly'].includes(value) && this.form.timespan === 'duration') {
+                    if (timespanMode === 'required') {
+                        this.form.timespan = ['minutes', 'hourly'].includes(value) ? 'duration' : 'time'
+                        if (this.form.timespan === 'time' && !this.form.endTime) {
+                            this.form.endTime = computeEndTimeFromStart(this.form.time, 'time')
+                        }
+                    } else if (['daily', 'weekly', 'monthly', 'yearly'].includes(value) && this.form.timespan === 'duration') {
                         this.form.timespan = false
                     } else if (['minutes', 'hourly'].includes(value) && this.form.timespan === 'time') {
                         this.form.timespan = false
@@ -598,7 +627,9 @@ export default {
             } else if (field === 'timespan') {
                 if (this.form.period === 'minutes' && !this.durationItems.includes((this.form.minutesInterval ?? 0) - 1)) {
                     this.form.duration = null
-                    this.form.timespan = false
+                    if (timespanMode !== 'required') {
+                        this.form.timespan = false
+                    }
                 }
             } else if (field === 'cronValue') {
                 if (this.form.scheduleType === 'cron') {
@@ -746,6 +777,22 @@ export default {
             this.currentSchedule = item
             this.isEditing = true
             this.form = populateFormFromSchedule(this.form, item, this.customPayloads)
+            if (Array.isArray(this.form.dailyDays)) {
+                this.form.dailyDays = sortDaysOfWeek(this.form.dailyDays, this.props.firstDayOfWeek)
+            }
+            if (Array.isArray(this.form.weeklyDays)) {
+                this.form.weeklyDays = sortDaysOfWeek(this.form.weeklyDays, this.props.firstDayOfWeek)
+            }
+            if (Array.isArray(this.form.solarDays)) {
+                this.form.solarDays = sortDaysOfWeek(this.form.solarDays, this.props.firstDayOfWeek)
+            }
+            if (getTimespanMode(this.props) === 'required' && this.form.timespan === false) {
+                this.form.timespan = getDefaultTimespanForType(this.form.scheduleType, this.form.period, 'required')
+                if (this.form.timespan === 'time' && !this.form.endTime) {
+                    this.form.endTime = computeEndTimeFromStart(this.form.time, 'time')
+                }
+                this.syncPayloadTypeWithTimespan()
+            }
             if (this.form.scheduleType === 'cron') {
                 this.getCronDescription(this.form.cronValue)
             }

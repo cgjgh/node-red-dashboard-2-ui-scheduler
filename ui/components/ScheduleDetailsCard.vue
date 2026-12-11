@@ -53,20 +53,14 @@
                         </template>
                         <v-list-item-title>{{ t('output') }}</v-list-item-title>
                         <v-list-item-subtitle class="pb-2">
-                            <template v-if="(item.timespan !== false) && item.payloadType === 'true_false'">
-                                <v-chip density="compact" color="green">{{ t('true') }}</v-chip>
+                            <template v-if="outputDisplay.kind === 'true_false' || (outputDisplay.kind === 'custom' && outputDisplay.endLabel)">
+                                <v-chip density="compact" :color="outputDisplay.startColor">{{ outputDisplay.startLabel }}</v-chip>
                                 <span> {{ t('onStart') }} </span>
-                                <v-chip density="compact" color="red">{{ t('false') }}</v-chip>
+                                <v-chip density="compact" :color="outputDisplay.endColor">{{ outputDisplay.endLabel }}</v-chip>
                                 <span> {{ t('onEnd') }} </span>
                             </template>
-                            <template v-else-if="item.payloadValue === true">
-                                <v-chip density="compact" color="green">{{ t('true') }}</v-chip>
-                            </template>
-                            <template v-else-if="item.payloadValue === false">
-                                <v-chip density="compact" color="red">{{ t('false') }}</v-chip>
-                            </template>
                             <template v-else>
-                                <v-chip density="compact" color="blue">{{ t('custom') }}</v-chip>
+                                <v-chip density="compact" :color="outputDisplay.startColor">{{ outputDisplay.startLabel }}</v-chip>
                             </template>
                         </v-list-item-subtitle>
                     </v-list-item>
@@ -92,7 +86,7 @@
                         <v-list-item-title>{{ t('days') }}</v-list-item-title>
                         <v-list-item-subtitle class="pb-2">
                             <v-chip
-                                v-for="(day, index) in item.days"
+                                v-for="(day, index) in orderedDays"
                                 :key="index"
                                 :color="['monthly', 'yearly'].includes(item.period) ? 'blue' : chipColor(day)"
                                 density="compact"
@@ -114,7 +108,7 @@
                         <v-list-item-title>{{ t('days') }}</v-list-item-title>
                         <v-list-item-subtitle class="pb-2">
                             <v-chip
-                                v-for="(day, index) in item.solarDays"
+                                v-for="(day, index) in orderedSolarDays"
                                 :key="index"
                                 :color="chipColor(day)"
                                 density="compact"
@@ -271,10 +265,12 @@
 
 <script>
 import {
+    buildScheduleOutputDisplay,
     calculateProgressColor,
     calculateProgressValue,
     formatTime,
-    getChipColor
+    getChipColor,
+    sortDaysOfWeek
 } from '../utils/schedule-helpers.mjs'
 
 export default {
@@ -291,6 +287,14 @@ export default {
         use24HourFormat: {
             type: Boolean,
             default: true
+        },
+        customPayloads: {
+            type: Array,
+            default: () => []
+        },
+        firstDayOfWeek: {
+            type: String,
+            default: 'sunday'
         },
         months: {
             type: Array,
@@ -310,6 +314,20 @@ export default {
         }
     },
     emits: ['edit', 'request-status'],
+    computed: {
+        orderedDays () {
+            if (!Array.isArray(this.item?.days)) return []
+            if (['monthly', 'yearly'].includes(this.item?.period)) return this.item.days
+            return sortDaysOfWeek(this.item.days, this.firstDayOfWeek)
+        },
+        orderedSolarDays () {
+            if (!Array.isArray(this.item?.solarDays)) return []
+            return sortDaysOfWeek(this.item.solarDays, this.firstDayOfWeek)
+        },
+        outputDisplay () {
+            return buildScheduleOutputDisplay(this.item, this.customPayloads, this.t)
+        }
+    },
     methods: {
         chipColor (day) {
             return getChipColor(day)

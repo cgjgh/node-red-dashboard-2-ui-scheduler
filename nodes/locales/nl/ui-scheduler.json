@@ -64,7 +64,11 @@
       "future": "over {time}",
       "past": "{time} geleden",
       "never": "Nooit",
-      "lessThanASecond": "Minder dan een seconde"
+      "lessThanASecond": "Minder dan een seconde",
+      "firstDayOfWeek": "Eerste dag van de week",
+      "uiOptionTimespanOptional": "Optioneel",
+      "uiOptionTimespanRequired": "Verplicht",
+      "uiOptionTimespanDisabled": "Uitgeschakeld"
     },
     "days": {
       "sunday": "Zondag",
