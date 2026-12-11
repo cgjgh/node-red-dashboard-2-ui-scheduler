@@ -98,7 +98,7 @@ This document provides a comprehensive guide to configuring the settings for the
   - **➕ Add Schedule Button**: Open the dialog to create a new schedule.
   - **☰ Menu**: Access additional options like checking for updates or reporting issues.
 
-- **📋 Schedule Table**: Displays all schedules with details such as name, description, and status. You can expand rows to view more details.
+- **📋 Schedule Table**: Displays all schedules with name, description (including start/end times and computed solar clock times with event/offset tooltips), output chips, and enabled status. You can expand rows to view more details.
 
 #### 🗓️ Creating a Schedule
 
@@ -188,6 +188,11 @@ This will set the language used in the UI Scheduler node on the Node-Red server.
 - **Description**: Toggle between 24-hour and 12-hour time formats.
 - **Input Type**: Checkbox (boolean)
 
+#### 📅 First Day of Week
+- **Field**: `First Day of Week`
+- **Description**: Select which day starts the week (`Sunday` through `Saturday`, default `Sunday`) for day-of-week selectors and schedule details.
+- **Input Type**: Dropdown (string)
+
 ### 📍 Location Settings
 
 #### 🌐 Location
@@ -252,6 +257,11 @@ This will set the language used in the UI Scheduler node on the Node-Red server.
 - **Input Type**: Editable List with Typed Input (string, number, boolean, JSON)
 
 ### ⚙️ Advanced Settings
+
+#### ⏳ Timespan
+- **Field**: `Timespan`
+- **Description**: Choose whether timespan (end time / duration) selection in the Dashboard UI is `Optional` (default), `Required` (always enabled), or `Disabled` (hidden).
+- **Input Type**: Dropdown (string)
 
 #### 🕰️ Use New Time Picker
 - **Field**: `Use New Time Picker`

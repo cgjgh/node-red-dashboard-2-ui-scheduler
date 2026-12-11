@@ -103,3 +103,12 @@ You can also use fixed dates instead of cron expressions:
 - Single date: `2024-12-25 08:00`
 - Multiple dates: `2024-12-25 08:00, 2024-12-31 23:59`
 - Timezones: `2024-01-01 00:00 GMT+2`
+
+---
+
+## Schedule Overview Table
+
+The Dashboard overview table provides a compact summary of every schedule:
+- **Start & End Times:** Timespan schedules show both start and end times (or a duration suffix) directly in the row description.
+- **Solar Clock Times:** Solar schedules display the computed local clock time with a sun icon (`☀️`) and a hover tooltip showing the solar event name and offset (falling back to the event name when disabled).
+- **Output Column:** On desktop and tablet viewports, the **Output** column displays the payload chips (`True`, `False`, or resolved custom payload labels) produced by each schedule.
