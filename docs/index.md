@@ -15,7 +15,7 @@ hero:
       link: /getting-started
     - theme: alt
       text: View Configuration
-      link: /configuration
+      link: /Configuration
 
 features:
   - title: 📅 Flexible Scheduling

@@ -17,7 +17,7 @@ npm install @cgjgh/node-red-dashboard-2-ui-scheduler
 ```
 
 > [!NOTE]
-> Ensure you are running **Node.js 14+** and **Node-RED 3.0+**.
+> Ensure you are running **Node.js 18+** and **Node-RED 3.0+**.
 
 ---
 
