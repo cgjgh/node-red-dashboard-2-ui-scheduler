@@ -101,7 +101,7 @@
                     <v-col cols="12">
                         <v-select
                             :model-value="form.topic"
-                            :items="uiProps.topics"
+                            :items="availableTopics"
                             :label="t('selectTopic')"
                             required
                             :rules="[rules.required]"
@@ -154,6 +154,8 @@
                     :daysOfWeek="daysOfWeek"
                     :months="months"
                     :localizedDaysOfMonth="localizedDaysOfMonth"
+                    :solarEvents="solarEvents"
+                    :offsetItems="offsetItems"
                     :rules="rules"
                     :t="t"
                     @update-field="(field, value) => updateField(field, value)"
@@ -263,6 +265,10 @@ export default {
             type: Boolean,
             default: false
         },
+        topics: {
+            type: Array,
+            default: () => []
+        },
         daysOfWeek: {
             type: Array,
             default: () => []
@@ -339,6 +345,11 @@ export default {
         'open-import',
         'open-delete'
     ],
+    computed: {
+        availableTopics () {
+            return this.topics && this.topics.length ? this.topics : (this.uiProps.topics || [])
+        }
+    },
     methods: {
         updateField (field, value) {
             this.$emit('update-field', field, value)

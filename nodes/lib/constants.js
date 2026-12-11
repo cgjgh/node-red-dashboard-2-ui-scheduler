@@ -84,7 +84,11 @@ const controlTopics = [
     { command: 'remove', payloadIsName: true },
     { command: 'delete', payloadIsName: true },
     { command: 'debug', payloadIsName: true },
-    { command: 'next', payloadIsName: false }
+    { command: 'next', payloadIsName: false },
+    { command: 'set-topics', payloadIsTopics: true },
+    { command: 'add-topics', payloadIsTopics: true },
+    { command: 'remove-topics', payloadIsTopics: true },
+    { command: 'list-topics', payloadIsName: false }
 ]
 
 const addExtendedControlTopics = function (baseCommand) {

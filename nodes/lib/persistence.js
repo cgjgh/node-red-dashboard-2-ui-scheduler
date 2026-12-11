@@ -162,7 +162,8 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
 
             const scheduleStates = {
                 version: 2,
-                schedules: exportedSchedules
+                schedules: exportedSchedules,
+                ...(node.dynamicTopics ? { topics: [...(node.topics || [])] } : {})
             }
             if (node.storeName === 'NONE') {
                 return
@@ -197,7 +198,13 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
         let filePath = ''
         const sendSchedules = () => {
             const uiSchedules = base.stores.state.getProperty(node.id, 'schedules') || []
-            const msg = { ui_update: { schedules: uiSchedules }, event: 'init' }
+            const msg = {
+                ui_update: {
+                    schedules: uiSchedules,
+                    ...(node.dynamicTopics ? { topics: node.topics } : {})
+                },
+                event: 'init'
+            }
             base.emit('msg-input:' + node.id, msg, node)
         }
 
@@ -205,6 +212,12 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
             if (!state) {
                 sendSchedules()
                 return
+            }
+
+            if (Array.isArray(state.topics) && state.topics.length > 0) {
+                node.topics = [...state.topics]
+                node.dynamicTopics = true
+                base.stores.state.set(base, node, null, 'topics', node.topics)
             }
 
             const { schedules: stateSchedules, needsUpgrade } = normalizeLegacyState(state)
@@ -298,7 +311,13 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
             }
 
             const uiSchedules = updateUISchedules(base, node)
-            const m = { ui_update: { uiSchedules }, event: 'load' }
+            const m = {
+                ui_update: {
+                    uiSchedules,
+                    ...(node.dynamicTopics ? { topics: node.topics } : {})
+                },
+                event: 'load'
+            }
             base.emit('msg-input:' + node.id, m, node)
             if (taskRunner) {
                 taskRunner.updateNodeNextInfo(node)

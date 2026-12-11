@@ -182,5 +182,8 @@
     "cronCharLDesc": "Představuje poslední den v polích Den v měsíci nebo Den v týdnu.",
     "cronCharWDesc": "Představuje pracovní den nejbližší zadanému dni v poli Den v měsíci. Užitečné pro spouštění úloh pouze v pracovní dny.",
     "cronCharHashDesc": "Mřížka určuje n-tý výskyt dne v týdnu v měsíci. Například `5#3` v poli Den v týdnu spustí úlohu třetí pátek v měsíci.",
-    "cronCharCommaDesc": "Čárka umožňuje definovat konkrétní, nenavazující časové body v cron plánu. Použití `15,45` v poli minuty spustí úlohu v 15. a 45. minutě."
+    "cronCharCommaDesc": "Čárka umožňuje definovat konkrétní, nenavazující časové body v cron plánu. Použití `15,45` v poli minuty spustí úlohu v 15. a 45. minutě.",
+    "intervalDays": "Interval (dny)",
+    "startDate": "Datum zahájení",
+    "everyXDays": "Každých {count} dní"
 }

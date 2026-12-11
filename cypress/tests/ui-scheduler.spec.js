@@ -366,4 +366,191 @@ describe('UIScheduler Component', () => {
             cy.get('[data-cy="schedule-row-description"]').invoke('text').should('match', /\d{2}:\d{2}\s*–\s*\d{2}:\d{2}/)
         })
     })
+
+    it('should block duplicate messages until value changes (#49)', () => {
+        cy.resetContext()
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: '33ac17d273a52d97',
+                mode: 'merge',
+                data: {
+                    blockDuplicateMessages: true,
+                    sendStateInterval: 1,
+                    sendActiveState: true,
+                    sendInactiveState: true,
+                    wires: [[], ['capture-rbe-out']]
+                }
+            },
+            {
+                id: 'capture-rbe-out',
+                mode: 'append',
+                data: {
+                    id: 'capture-rbe-out',
+                    type: 'function',
+                    z: 'fbbaa338350e1589',
+                    name: 'Capture RBE',
+                    func: "global.set('rbeCount', (global.get('rbeCount') || 0) + 1); global.set('rbeLast', msg.payload); return msg;",
+                    outputs: 1,
+                    timeout: 0,
+                    noerr: 0,
+                    initialize: '',
+                    finalize: '',
+                    libs: [],
+                    x: 1020,
+                    y: 720,
+                    wires: [[]]
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="import-schedule-btn"]').click()
+        const fullDayJSON = '{"name":"RBE Span","topic":"Topic 1","enabled":true,"scheduleType":"time","period":"daily","time":"00:00","endTime":"00:00","timespan":"time","days":["sunday","monday","tuesday","wednesday","thursday","friday","saturday"],"payloadType":"true_false","payloadValue":true,"endPayloadValue":false,"isDynamic":true}'
+        cy.get('[data-cy="import-schedule-textarea"] textarea').first().invoke('val', fullDayJSON).trigger('input')
+        cy.get('[data-cy="confirm-import-btn"]').click()
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'RBE Span').should('exist')
+        cy.checkOutput('rbeLast', true)
+        cy.checkOutput('rbeCount', 1)
+
+        cy.contains('[data-cy="schedule-row"]', 'RBE Span').within(() => {
+            cy.get('[data-cy="schedule-row-enable-switch"]').click()
+        })
+        cy.checkOutput('rbeLast', false)
+        cy.checkOutput('rbeCount', 2)
+    })
+
+    it('should update available topics via dynamic set-topics command (#41)', () => {
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: 'set-topics-btn',
+                mode: 'append',
+                data: {
+                    id: 'set-topics-btn',
+                    type: 'ui-button',
+                    z: 'fbbaa338350e1589',
+                    group: '7df21a2733c54bb1',
+                    name: 'Set Topics',
+                    label: 'Set Topics',
+                    order: 3,
+                    width: 0,
+                    height: 0,
+                    emulateClick: false,
+                    tooltip: '',
+                    color: '',
+                    bgcolor: '',
+                    className: '',
+                    icon: '',
+                    iconPosition: 'left',
+                    payload: '',
+                    payloadType: 'str',
+                    topic: 'topic',
+                    topicType: 'msg',
+                    x: 200,
+                    y: 740,
+                    wires: [['set-topics-fn']]
+                }
+            },
+            {
+                id: 'set-topics-fn',
+                mode: 'append',
+                data: {
+                    id: 'set-topics-fn',
+                    type: 'function',
+                    z: 'fbbaa338350e1589',
+                    name: 'Emit set-topics',
+                    func: "return { topic: 'set-topics', payload: ['Kitchen', 'Garden'] };",
+                    outputs: 1,
+                    timeout: 0,
+                    noerr: 0,
+                    initialize: '',
+                    finalize: '',
+                    libs: [],
+                    x: 420,
+                    y: 740,
+                    wires: [['33ac17d273a52d97']]
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.contains('button', 'Set Topics').click()
+        cy.wait('@socketIoPost')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-dialog"]').should('be.visible')
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-select', 'Select Topic').click()
+        cy.get('.v-overlay-container .v-list-item').contains('Kitchen').should('be.visible')
+        cy.get('.v-overlay-container .v-list-item').contains('Garden').click()
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-select', 'Select Topic').should('contain.text', 'Garden')
+    })
+
+    it('should create time-to-solar timespan schedule and render solar end time (#71)', () => {
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: '33ac17d273a52d97',
+                mode: 'merge',
+                data: {
+                    defaultLocation: '52.52,13.405',
+                    defaultLocationType: 'fixed',
+                    use24HourFormat: true
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Time To Solar')
+        cy.get('[data-cy="schedule-dialog"] button').filter(':contains("Solar")').should('have.length', 2).last().click()
+        cy.get('[data-cy="schedule-dialog"]').contains('.v-field', 'Start Time').find('input').type('08:00')
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Time To Solar').within(() => {
+            cy.get('[data-cy="solar-time-icon"]').should('have.length', 1)
+            cy.get('[data-cy="schedule-row-description"]').invoke('text').should('match', /08:00\s*–\s*\d{2}:\d{2}/)
+            cy.get('[data-cy="schedule-row-output"]').should('contain.text', 'True').and('contain.text', 'False')
+        })
+    })
+
+    it('should create and edit every-X-days daily interval schedule (#36)', () => {
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: '33ac17d273a52d97',
+                mode: 'merge',
+                data: {
+                    use24HourFormat: true
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Every 2 Days')
+        cy.get('[data-cy="daily-interval-select"]').click()
+        cy.get('.v-overlay-container .v-list-item').contains(/^2$/).click()
+        cy.get('[data-cy="start-date-input"]').should('be.visible')
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Every 2 Days').within(() => {
+            cy.get('[data-cy="schedule-row-description"]').should('contain.text', 'Every 2 days')
+        })
+
+        cy.contains('[data-cy="schedule-row"]', 'Every 2 Days').click()
+        cy.get('[data-cy="edit-schedule-btn"]').click()
+        cy.get('[data-cy="daily-interval-select"]').should('contain.text', '2')
+    })
 })

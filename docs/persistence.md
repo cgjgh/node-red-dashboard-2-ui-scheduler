@@ -53,3 +53,5 @@ Understanding the difference is important for storage and management:
 | **Dynamic** | Added at runtime via `msg.payload` commands. | Persisted based on storage setting. |
 
 Commands like `remove-all-dynamic` or `export-all-static` use these distinctions.
+
+Dynamically updated topic lists (modified via `set-topics`, `add-topics`, or `remove-topics`) are also persisted in v2 storage alongside dynamic schedules and automatically restored on restart.

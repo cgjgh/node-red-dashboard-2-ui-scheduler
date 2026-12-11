@@ -66,13 +66,36 @@ function isValidTimeFormat (timeStr) {
     return timePattern.test(timeStr)
 }
 
-function validateTimeTimespan (RED, schedule, allowedMessage) {
+function validateTimeTimespan (RED, nodeOrAllowed, scheduleOrAllowed, maybeAllowed) {
+    let node = null
+    let schedule = scheduleOrAllowed
+    let allowedMessage = maybeAllowed
+    if (typeof maybeAllowed === 'undefined') {
+        schedule = nodeOrAllowed
+        allowedMessage = scheduleOrAllowed
+    } else {
+        node = nodeOrAllowed
+    }
+
     if (schedule.timespan === 'time') {
         if (!schedule.time || !isValidTimeFormat(schedule.time)) {
             return { valid: false, message: RED._('ui-scheduler.error.startTimeInvalid') }
         }
         if (!schedule.endTime || !isValidTimeFormat(schedule.endTime)) {
             return { valid: false, message: RED._('ui-scheduler.error.endTimeInvalid') }
+        }
+    } else if (schedule.timespan === 'solar') {
+        if (node && (!node.defaultLocation || node.defaultLocation === '')) {
+            return { valid: false, message: RED._('ui-scheduler.error.solarLocationRequired') }
+        }
+        if (!schedule.time || !isValidTimeFormat(schedule.time)) {
+            return { valid: false, message: RED._('ui-scheduler.error.startTimeInvalid') }
+        }
+        if (!schedule.solarEventEnd || !PERMITTED_SOLAR_EVENTS.includes(schedule.solarEventEnd)) {
+            return { valid: false, message: RED._('ui-scheduler.error.solarEventEndRequired') }
+        }
+        if (typeof schedule.offsetEnd !== 'number') {
+            return { valid: false, message: RED._('ui-scheduler.error.solarOffsetEndRequired') }
         }
     } else if (schedule.timespan !== false) {
         return {
@@ -142,7 +165,34 @@ function validateSchedule (RED, node, schedule) {
             return { valid: false, message: RED._('ui-scheduler.error.invalidPeriod') }
         }
 
-        if (['daily', 'weekly'].includes(schedule.period)) {
+        if (schedule.period === 'daily') {
+            if (schedule.dailyInterval !== undefined && schedule.dailyInterval !== null) {
+                if (!Number.isInteger(schedule.dailyInterval) || schedule.dailyInterval < 1 || schedule.dailyInterval > 365) {
+                    return { valid: false, message: 'Daily interval must be an integer between 1 and 365.' }
+                }
+            }
+            if (Number(schedule.dailyInterval) > 1) {
+                if (schedule.startDate !== undefined && schedule.startDate !== null && schedule.startDate !== '') {
+                    if (typeof schedule.startDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(schedule.startDate)) {
+                        return { valid: false, message: 'Start date must be in YYYY-MM-DD format.' }
+                    }
+                }
+                if (!schedule.time || !isValidTimeFormat(schedule.time)) {
+                    return { valid: false, message: RED._('ui-scheduler.error.startTimeInvalid') }
+                }
+            } else {
+                if (!Array.isArray(schedule.days) || schedule.days.length === 0) {
+                    return { valid: false, message: RED._('ui-scheduler.error.daysRequiredForPeriod', { period: schedule.period }) }
+                }
+                for (const day of schedule.days) {
+                    if (typeof day !== 'string' || !allDaysOfWeek.includes(day)) {
+                        return { valid: false, message: RED._('ui-scheduler.error.invalidDay', { day }) }
+                    }
+                }
+            }
+            const result = validateTimeTimespan(RED, node, schedule, 'time, solar, or false for daily/weekly')
+            if (!result.valid) return result
+        } else if (schedule.period === 'weekly') {
             if (!Array.isArray(schedule.days) || schedule.days.length === 0) {
                 return { valid: false, message: RED._('ui-scheduler.error.daysRequiredForPeriod', { period: schedule.period }) }
             }
@@ -151,7 +201,7 @@ function validateSchedule (RED, node, schedule) {
                     return { valid: false, message: RED._('ui-scheduler.error.invalidDay', { day }) }
                 }
             }
-            const result = validateTimeTimespan(RED, schedule, 'time or false for daily/weekly')
+            const result = validateTimeTimespan(RED, node, schedule, 'time, solar, or false for daily/weekly')
             if (!result.valid) return result
         } else if (schedule.period === 'monthly') {
             if (!Array.isArray(schedule.days) || schedule.days.length === 0) {
@@ -162,7 +212,7 @@ function validateSchedule (RED, node, schedule) {
                     return { valid: false, message: RED._('ui-scheduler.error.invalidDayForMonthly', { day }) }
                 }
             }
-            const result = validateTimeTimespan(RED, schedule, 'time or false for monthly')
+            const result = validateTimeTimespan(RED, node, schedule, 'time, solar, or false for monthly')
             if (!result.valid) return result
         } else if (schedule.period === 'yearly') {
             if (schedule.month === undefined || schedule.month === null) {
@@ -190,7 +240,7 @@ function validateSchedule (RED, node, schedule) {
             if (schedule.days < 1 || schedule.days > maxDays) {
                 return { valid: false, message: RED._('ui-scheduler.error.invalidDayForYearly', { max: maxDays }) }
             }
-            const result = validateTimeTimespan(RED, schedule, 'time or false for yearly')
+            const result = validateTimeTimespan(RED, node, schedule, 'time, solar, or false for yearly')
             if (!result.valid) return result
         } else if (schedule.period === 'minutes') {
             if (typeof schedule.minutesInterval !== 'number') {
@@ -303,10 +353,21 @@ function cleanSchedule (node, schedule, getScheduleIdFn) {
 
         if (['daily', 'weekly', 'monthly', 'yearly'].includes(schedule.period)) {
             newSchedule.time = schedule.time
-            newSchedule.days = schedule.days
+            if (schedule.period === 'daily' && Number(schedule.dailyInterval) > 1) {
+                newSchedule.dailyInterval = Number(schedule.dailyInterval)
+                if (schedule.startDate) {
+                    newSchedule.startDate = schedule.startDate
+                }
+            } else {
+                newSchedule.days = schedule.days
+            }
             if (schedule.timespan === 'time') {
                 newSchedule.timespan = schedule.timespan
                 newSchedule.endTime = schedule.endTime
+            } else if (schedule.timespan === 'solar') {
+                newSchedule.timespan = schedule.timespan
+                newSchedule.solarEventEnd = schedule.solarEventEnd
+                newSchedule.offsetEnd = schedule.offsetEnd
             } else {
                 newSchedule.timespan = false
             }

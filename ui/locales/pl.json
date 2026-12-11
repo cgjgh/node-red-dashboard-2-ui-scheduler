@@ -182,5 +182,8 @@
     "cronCharLDesc": "Oznacza ostatni dzień w polach Dzień miesiąca lub Dzień tygodnia.",
     "cronCharWDesc": "Oznacza dzień roboczy najbliższy podanemu dniu w polu Dzień miesiąca. Przydatne do uruchamiania zadań tylko w dni robocze.",
     "cronCharHashDesc": "Krzyżyk określa n-te wystąpienie dnia tygodnia w miesiącu. Na przykład `5#3` w polu Dzień tygodnia uruchamia zadanie w trzeci piątek miesiąca.",
-    "cronCharCommaDesc": "Przecinek pozwala określić konkretne, niesekwencyjne punkty w czasie w harmonogramie cron. Użycie `15,45` w polu minuty uruchamia zadanie w 15. i 45. minucie każdej godziny."
+    "cronCharCommaDesc": "Przecinek pozwala określić konkretne, niesekwencyjne punkty w czasie w harmonogramie cron. Użycie `15,45` w polu minuty uruchamia zadanie w 15. i 45. minucie każdej godziny.",
+    "intervalDays": "Interwał (dni)",
+    "startDate": "Data rozpoczęcia",
+    "everyXDays": "Co {count} dni"
 }

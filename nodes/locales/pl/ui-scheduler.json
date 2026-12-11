@@ -68,7 +68,8 @@
       "firstDayOfWeek": "Pierwszy dzień tygodnia",
       "uiOptionTimespanOptional": "Opcjonalny",
       "uiOptionTimespanRequired": "Wymagany",
-      "uiOptionTimespanDisabled": "Wyłączony"
+      "uiOptionTimespanDisabled": "Wyłączony",
+      "blockDuplicateMessages": "Blokuj zduplikowane komunikaty do czasu zmiany wartości"
     },
     "days": {
       "sunday": "Niedziela",

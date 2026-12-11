@@ -36,6 +36,21 @@ const {
 const { parseSolarTimes } = require('./solar.js')
 const { getPayloadAndType } = require('./validation.js')
 
+function isSamePayloadValue (a, b) {
+    if (a === b) return true
+    if (Buffer.isBuffer(a) && Buffer.isBuffer(b)) {
+        return a.equals(b)
+    }
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+        try {
+            return JSON.stringify(a) === JSON.stringify(b)
+        } catch (e) {
+            return false
+        }
+    }
+    return false
+}
+
 function evaluateNodeProperty (RED, value, type, node, msg) {
     return new Promise(function (resolve, reject) {
         RED.util.evaluateNodeProperty(value, type, node, msg, function (e, r) {
@@ -143,36 +158,49 @@ function createTaskRunner ({ RED, node, base, getPersistence }) {
             targetNode.status({ fill: 'green', shape: indicator, text: 'Schedule Started' })
         }
         try {
+            let outputPayload
             if (task.node_payloadType !== 'flow' && task.node_payloadType !== 'global') {
-                let pl
                 if ((task.node_payloadType == null && task.node_payload === '') || task.node_payloadType === 'date') {
-                    pl = Date.now()
+                    outputPayload = Date.now()
                 } else if (task.node_payloadType == null) {
-                    pl = task.node_payload
+                    outputPayload = task.node_payload
                 } else if (task.node_payloadType === 'none') {
-                    pl = ''
+                    outputPayload = ''
                 } else if (task.node_payloadType === 'json' && isObject(task.node_payload)) {
-                    pl = task.node_payload
+                    outputPayload = task.node_payload
                 } else if (task.node_payloadType === 'bin' && Array.isArray(task.node_payload)) {
-                    pl = Buffer.from(task.node_payload)
+                    outputPayload = Buffer.from(task.node_payload)
                 } else if (task.node_payloadType === 'custom' && task.node_payload) {
                     const customPayload = targetNode.customPayloads.find(payload => payload.id === task.node_payload)
-                    pl = customPayload ? customPayload.value : ''
+                    outputPayload = customPayload ? customPayload.value : ''
                 } else if (task.node_payloadType === 'default') {
-                    pl = msg.scheduler
+                    outputPayload = msg.scheduler
                     delete msg.scheduler
                 } else {
-                    pl = await evaluateNodeProperty(RED, task.node_payload, task.node_payloadType, targetNode, msg)
+                    outputPayload = await evaluateNodeProperty(RED, task.node_payload, task.node_payloadType, targetNode, msg)
                 }
-                RED.util.setMessageProperty(msg, targetNode.outputField, pl, true)
-                targetNode.send(generateSendMsg(targetNode, msg, taskType, index))
-                if (!intervalTrigger) { updateDoneStatus(targetNode, task) }
             } else {
-                const res = await evaluateNodeProperty(RED, task.node_payload, task.node_payloadType, targetNode, msg)
-                RED.util.setMessageProperty(msg, targetNode.outputField, res, true)
-                targetNode.send(generateSendMsg(targetNode, msg, taskType, index))
-                if (!intervalTrigger) { updateDoneStatus(targetNode, task) }
+                outputPayload = await evaluateNodeProperty(RED, task.node_payload, task.node_payloadType, targetNode, msg)
             }
+
+            if (!targetNode.lastSentPayloads) {
+                targetNode.lastSentPayloads = new Map()
+            }
+            const topicKey = msg.topic || ''
+            if (targetNode.blockDuplicateMessages && !manualTrigger) {
+                if (
+                    targetNode.lastSentPayloads.has(topicKey) &&
+                    isSamePayloadValue(targetNode.lastSentPayloads.get(topicKey), outputPayload)
+                ) {
+                    if (!intervalTrigger) { updateDoneStatus(targetNode, task) }
+                    return
+                }
+            }
+            targetNode.lastSentPayloads.set(topicKey, outputPayload)
+
+            RED.util.setMessageProperty(msg, targetNode.outputField, outputPayload, true)
+            targetNode.send(generateSendMsg(targetNode, msg, taskType, index))
+            if (!intervalTrigger) { updateDoneStatus(targetNode, task) }
         } catch (err) {
             targetNode.error(err, msg)
         }
@@ -498,14 +526,16 @@ function createTaskRunner ({ RED, node, base, getPersistence }) {
                         schedule = updateScheduleNextStatus(targetNode, schedule)
                         updateSchedule(base, targetNode, schedule)
                     }
-                    if (
-                        schedule.scheduleType === 'time' &&
+                    const needsIntervalRenew = schedule.scheduleType === 'time' &&
                         ['hourly', 'minutes'].includes(schedule.period) &&
                         !isCronCompatible(
                             schedule.period === 'hourly' ? schedule.hourlyInterval : schedule.minutesInterval,
                             schedule.period === 'hourly' ? 'hour' : 'minute'
                         )
-                    ) {
+                    const needsDailyIntervalRenew = schedule.scheduleType === 'time' &&
+                        schedule.period === 'daily' &&
+                        Number(schedule.dailyInterval) > 1
+                    if (needsIntervalRenew || needsDailyIntervalRenew) {
                         if (!schedule.primaryTask?.nextDates?.length || schedule.primaryTask?.nextDates?.length <= 1) {
                             const cmd = generateTaskCmd(RED, targetNode, schedule)
                             await updateTask(targetNode, cmd, null)
@@ -671,10 +701,16 @@ function createTaskRunner ({ RED, node, base, getPersistence }) {
                                 } else {
                                     schedule.active = false
                                     schedule.currentStartTime = null
+                                    if (isValidDateObject(schedule?.primaryTask?.nextDate)) {
+                                        endCmd.date = new Date(schedule.primaryTask.nextDate)
+                                    }
                                 }
                             } else {
                                 schedule.active = false
                                 schedule.currentStartTime = null
+                                if (isValidDateObject(schedule?.primaryTask?.nextDate)) {
+                                    endCmd.date = new Date(schedule.primaryTask.nextDate)
+                                }
                             }
 
                             updateTask(targetNode, endCmd, null)

@@ -68,7 +68,8 @@
       "firstDayOfWeek": "První den v týdnu",
       "uiOptionTimespanOptional": "Volitelný",
       "uiOptionTimespanRequired": "Povinný",
-      "uiOptionTimespanDisabled": "Zakázáno"
+      "uiOptionTimespanDisabled": "Zakázáno",
+      "blockDuplicateMessages": "Blokovat duplicitní zprávy, dokud se hodnota nezmění"
     },
     "days": {
       "sunday": "Neděle",

@@ -68,7 +68,8 @@
       "firstDayOfWeek": "每周第一天",
       "uiOptionTimespanOptional": "可选",
       "uiOptionTimespanRequired": "必填",
-      "uiOptionTimespanDisabled": "禁用"
+      "uiOptionTimespanDisabled": "禁用",
+      "blockDuplicateMessages": "在值发生变化前阻止重复消息"
     },
     "days": {
       "sunday": "星期日",
