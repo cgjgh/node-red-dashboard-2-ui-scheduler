@@ -1,0 +1,223 @@
+#ui-scheduler-map .leaflet-popup-content-wrapper,
+#ui-scheduler-map .leaflet-popup-tip {
+    background-color: var(--red-ui-primary-background);
+    color: var(--red-ui-primary-text-color);
+}
+#ui-scheduler-map .leaflet-control-zoom-in,
+#ui-scheduler-map .leaflet-control-zoom-out {
+    background-color: var(--red-ui-primary-background);
+    color: var(--red-ui-primary-text-color);
+}
+
+.cron-select-period {
+    padding: 5px 5px 0px 5px;
+}
+
+.cron-input {
+    padding: 5px 5px 0px 5px;
+}
+
+.cron-select-period select,
+.cron-input select,
+.cron-input input[type=radio],
+.cron-input input[type=checkbox] {
+    margin-left: 5px;
+    margin-right: 5px;
+}
+
+table.ui-scheduler-table {
+    border: solid 1px var(--red-ui-secondary-background);
+    border-collapse: collapse;
+    border-spacing: 0;
+}
+table.ui-scheduler-table th {
+    background-color: var(--red-ui-primary-background);
+    border: solid 1px var(--red-ui-secondary-background);
+    color: var(--red-ui-primary-text-color);
+    text-align: left;
+}
+table.ui-scheduler-table > tr > td {
+    font-family: monospace;
+    font-size: 10pt;
+    border: solid 1px var(--red-ui-secondary-background);
+    color: var(--red-ui-primary-text-color);
+    background: var(--red-ui-tertiary-background);
+}
+.ui-scheduler-form-row > label {
+    width: 120px !important;
+}
+.ui-scheduler-advanced-options-form-row {
+    width: 500px !important;
+}
+.ui-scheduler-expression-tip {
+    background: var(--red-ui-primary-background);
+    color: var(--red-ui-primary-text-color);
+    width: 100%;
+    max-width: 500px;
+    max-height: 300px;
+    overflow: auto;
+    font-size: 10px;
+}
+.ui-scheduler-form-tip {
+    background: var(--red-ui-primary-background);
+    color: var(--red-ui-primary-text-color);
+    padding: 6px 6px;
+    vertical-align: middle;
+    font-size: 12px;
+    line-height: 20px;
+    box-sizing: border-box;
+    overflow: auto;
+    word-break: keep-all;
+}
+.ui-scheduler-form-tip > div {
+    white-space: pre-wrap;
+}
+span .ui-scheduler-form-tip {
+    border-radius: 2px;
+    border: 1px solid var(--red-ui-secondary-background);
+    border-radius: 4px;
+    display: inline-block;
+}
+.ui-scheduler-form-tip-spacer {
+    display: inline-block;
+    width: 100px
+}
+.ui-scheduler-expression {
+    font-family: monospace;
+    padding-left: 5px;
+    padding-right: 5px;
+    text-align: left;
+    height: 30px;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--red-ui-primary-text-color)
+}
+#ui-scheduler-map {
+    height: 100%;
+    padding: 0;
+    margin: 0;
+}
+.ui-scheduler-hide-per-location {
+    display: none !important;
+    visibility: hidden;
+}
+.ui-scheduler-hide-location {
+    display: none !important;
+    visibility: hidden;
+}
+.ui-scheduler-fullscreen-element {
+    padding: 15px;
+    z-index: 99999;
+    background-color: var(--red-ui-form-background);
+}
+.ui-scheduler-expanded-element {
+    position: fixed;
+    z-index: 99999;
+    top: 0px;
+    left: 0px;
+    bottom: 0px;
+    right: 0px;
+    visibility: visible;
+    height: unset !important;
+    width: unset !important;
+    padding: 15px;
+    margin: 0px;
+    background-color: var(--red-ui-form-background);
+}
+.ui-scheduler-vanish-element {
+    display: none !important;
+    visibility: hidden !important;
+}
+.ui-scheduler-map-dialog-content {
+    padding: 0px 0px 0px 0px;
+}
+.ui-scheduler-map-not-loaded {
+    padding: 2px 10px 2px 10px;
+}
+.ui-scheduler-map-loading {
+    padding: 2px 10px 2px 10px;
+}
+.ui-scheduler-coordinates {
+    font-family: monospace;
+    background: var(--red-ui-primary-text-color);
+    color: var(--red-ui-primary-background);
+    padding-left: 5px;
+    padding-right: 5px;
+    border: 1px solid var(--red-ui-secondary-background);
+}
+.ui-scheduler-link-button {
+    background: none!important;
+    border: none!important;
+    padding: 0!important;
+    cursor: pointer!important;
+    color: var(--red-ui-primary-text-color);
+}
+.ui-scheduler-solar-events-table {
+    font-size: smaller;
+    padding: 0px !important;
+    margin: 0px !important;
+    width: 100%;
+    overflow-wrap: break-word;
+    border: 1px solid;
+}
+.ui-scheduler-solar-events-table tr td {
+    border: 1px dotted;
+}
+.ui-scheduler-solar-events-table tr th {
+    text-align: left;
+    border: 1px dotted;
+}
+pre.ui-scheduler-code {
+    white-space: pre;
+    font-size: 9px;
+    position: relative;
+    overflow: auto;
+    margin: 5px 0;
+    padding: 1rem;
+    border-radius: 4px;
+}
+.nr-db-ui-manual-size-row {
+    display: none;
+}
+.ui-scheduler-advanced-options {
+    border: 1px solid var(--red-ui-form-input-border-color);
+    border-radius: 4px;
+    margin: 10px 0;
+}
+.ui-scheduler-options-header {
+    background-color: var(--red-ui-secondary-background);
+    padding: 8px 15px;
+    cursor: pointer;
+}
+.ui-scheduler-expand-button {
+    background: none;
+    border: none;
+    color: var(--red-ui-primary-text-color);
+    font-size: 14px;
+}
+.ui-scheduler-expand-button i {
+    transition: transform 0.2s;
+    margin-right: 8px;
+}
+.ui-scheduler-options-content {
+    padding: 15px;
+    background-color: var(--red-ui-primary-background);
+}
+.checkbox-group {
+    display: grid;
+    grid-template-columns: 1fr; /* Ensures a single column layout */
+    gap: 10px;
+    margin-top: 8px;
+}
+.checkbox-group label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+/* Apply a red border to elements with error classes */
+.input-error-type,
+.input-error-period {
+    border: 1px solid red;
+}
+.advanced-error {
+    color: red;
+}

@@ -5,6 +5,19 @@ const { describe, it } = require('node:test')
 
 const rootDir = path.resolve(__dirname, '..')
 
+function flattenKeys (obj, prefix = '') {
+    const keys = []
+    for (const [key, value] of Object.entries(obj)) {
+        const nextKey = prefix ? `${prefix}.${key}` : key
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+            keys.push(...flattenKeys(value, nextKey))
+        } else {
+            keys.push(nextKey)
+        }
+    }
+    return keys
+}
+
 describe('package and repository hygiene', () => {
     it('has valid package.json entry points and no addPackageInfo script', () => {
         const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'))
@@ -40,6 +53,44 @@ describe('package and repository hygiene', () => {
         for (const file of files) {
             const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(localesDir, file), 'utf8'))).sort()
             assert.deepEqual(keys, baseKeys, `ui/locales/${file} keys should match en.json`)
+        }
+    })
+
+    it('keeps all node locale files valid and aligned with en-US keys', () => {
+        const localesDir = path.join(rootDir, 'nodes', 'locales')
+        const langs = fs.readdirSync(localesDir, { withFileTypes: true })
+            .filter(entry => entry.isDirectory())
+            .map(entry => entry.name)
+        const baseJson = JSON.parse(fs.readFileSync(path.join(localesDir, 'en-US', 'ui-scheduler.json'), 'utf8'))
+        const baseKeys = flattenKeys(baseJson).sort()
+
+        for (const lang of langs) {
+            const filePath = path.join(localesDir, lang, 'ui-scheduler.json')
+            const langJson = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+            const keys = flattenKeys(langJson).sort()
+            assert.deepEqual(keys, baseKeys, `nodes/locales/${lang}/ui-scheduler.json keys should match en-US`)
+        }
+    })
+
+    it('keeps editor assets extracted, debug disabled, and free of legacy CartoDB CDN', () => {
+        const editorFiles = ['cron-builder.js', 'combobox.js', 'editor.css']
+        for (const file of editorFiles) {
+            const assetPath = path.join(rootDir, 'resources', 'editor', file)
+            assert.ok(fs.existsSync(assetPath), `resources/editor/${file} should exist`)
+            assert.ok(fs.readFileSync(assetPath, 'utf8').trim().length > 0, `resources/editor/${file} should not be empty`)
+        }
+
+        const html = fs.readFileSync(path.join(rootDir, 'nodes', 'ui-scheduler.html'), 'utf8')
+        assert.ok(html.includes('RED._cron_plus_debug = false'), 'editor debug flag should default to false')
+        assert.equal(html.includes('RED._cron_plus_debug = true'), false, 'editor debug flag must not default to true')
+        assert.equal(html.includes('cartocdn.com'), false, 'editor should not reference legacy cartocdn.com CDN')
+        assert.equal(html.includes('cartodb.createLayer'), false, 'editor should not call legacy cartodb.createLayer')
+
+        for (const file of editorFiles) {
+            assert.ok(
+                html.includes(`resources/@cgjgh/node-red-dashboard-2-ui-scheduler/editor/${file}`),
+                `editor HTML should reference extracted asset ${file}`
+            )
         }
     })
 })

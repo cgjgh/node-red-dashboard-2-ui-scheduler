@@ -15,347 +15,20 @@ The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 -->
 
+<link rel="stylesheet" href="resources/@cgjgh/node-red-dashboard-2-ui-scheduler/editor/editor.css">
+<script type="text/javascript" src="resources/@cgjgh/node-red-dashboard-2-ui-scheduler/editor/cron-builder.js"></script>
+<script type="text/javascript" src="resources/@cgjgh/node-red-dashboard-2-ui-scheduler/editor/combobox.js"></script>
+
 <script type="text/javascript">
-    /* global RED, $, jQuery */
-    /* global cartodb, L */
-    (function ($) {
-        /*
-            cronBuilder - adapted for ui-scheduler from https://github.com/juliacscai/jquery-cron-quartz - License...
-            The MIT License (MIT)
-            Copyright (c) 2016 Julia Cai
-        */
-
-        const cronInputs = {
-            period: '<div class="cron-select-period"><label></label><select class="cron-period-select"></select></div>',
-            startTime: '<div class="cron-input cron-start-time">Start time <select class="cron-clock-hour"></select>:<select class="cron-clock-minute"></select></div>',
-            container: '<div class="cron-input"></div>',
-            minutes: {
-                tag: 'cron-minutes',
-                inputs: ['<p>Every <select class="cron-minutes-select"></select> minutes(s)</p>']
-            },
-            hourly: {
-                tag: 'cron-hourly',
-                inputs: ['<p><input type="radio" name="hourlyType" value="every"> Every <select class="cron-hourly-select"></select> hour(s)</p>',
-                    '<p><input type="radio" name="hourlyType" value="clock"> Every day at <select class="cron-hourly-hour"></select>:<select class="cron-hourly-minute"></select></p>']
-            },
-            daily: {
-                tag: 'cron-daily',
-                inputs: ['<p><input type="radio" name="dailyType" value="every"> Every <select class="cron-daily-select"></select> day(s)</p>',
-                    '<p><input type="radio" name="dailyType" value="clock"> Every week day</p>']
-            },
-            weekly: {
-                tag: 'cron-weekly',
-                inputs: ['<p><input type="checkbox" name="dayOfWeekMon"> Monday  <input type="checkbox" name="dayOfWeekTue"> Tuesday  ' +
-                    '<input type="checkbox" name="dayOfWeekWed"> Wednesday  <input type="checkbox" name="dayOfWeekThu"> Thursday</p>',
-                '<p><input type="checkbox" name="dayOfWeekFri"> Friday  <input type="checkbox" name="dayOfWeekSat"> Saturday  ' +
-                '<input type="checkbox" name="dayOfWeekSun"> Sunday</p>']
-            },
-            monthly: {
-                tag: 'cron-monthly',
-                inputs: ['<p><input type="radio" name="monthlyType" value="byDay"> Day <select class="cron-monthly-day"></select> of every <select class="cron-monthly-month"></select> month(s)</p>',
-                    '<p><input type="radio" name="monthlyType" value="byWeek"> The <select class="cron-monthly-nth-day"></select> ' +
-                    '<select class="cron-monthly-day-of-week"></select> of every <select class="cron-monthly-month-by-week"></select> month(s)</p>']
-            },
-            yearly: {
-                tag: 'cron-yearly',
-                inputs: ['<p><input type="radio" name="yearlyType" value="byDay"> Every <select class="cron-yearly-month"></select> <select class="cron-yearly-day"></select></p>',
-                    '<p><input type="radio" name="yearlyType" value="byWeek"> The <select class="cron-yearly-nth-day"></select> ' +
-                    '<select class="cron-yearly-day-of-week"></select> of <select class="cron-yearly-month-by-week"></select></p>']
-            }
-        }
-
-        const periodOpts = arrayToOptions(['Minutes', 'Hourly', 'Daily', 'Weekly', 'Monthly', 'Yearly'])
-        const minuteOpts = rangeToOptions(1, 59)
-        const hourOpts = rangeToOptions(1, 24)
-        const dayOpts = rangeToOptions(1, 31)
-        const minuteClockOpts = rangeToOptions(0, 59, true)
-        const hourClockOpts = rangeToOptions(0, 23, true)
-        const dayInMonthOpts = rangeToOptions(1, 31)
-        const monthOpts = arrayToOptions(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-        const monthNumOpts = rangeToOptions(1, 12)
-        const nthWeekOpts = arrayToOptions(['First', 'Second', 'Third', 'Forth', 'Last'], [1, 2, 3, 4, 'L'])
-        const dayOfWeekOpts = arrayToOptions(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'])
-
-        // Convert an array of values to options to append to select input
-        function arrayToOptions(opts, values) {
-            let inputOpts = ''
-            for (let i = 0; i < opts.length; i++) {
-                let value = opts[i]
-                if (values != null) value = values[i]
-                inputOpts += "<option value='" + value + "'>" + opts[i] + '</option>\n'
-            }
-            return inputOpts
-        }
-
-        // Convert an integer range to options to append to select input
-        function rangeToOptions(start, end, isClock) {
-            let inputOpts = ''; let label
-            for (let i = start; i <= end; i++) {
-                if (isClock && i < 10) label = '0' + i
-                else label = i
-                inputOpts += "<option value='" + i + "'>" + label + '</option>\n'
-            }
-            return inputOpts
-        }
-
-        // Add input elements to UI as defined in cronInputs
-        function addInputElements($baseEl, inputObj, onFinish) {
-            $(cronInputs.container).addClass(inputObj.tag).appendTo($baseEl)
-            $baseEl.children('.' + inputObj.tag).append(inputObj.inputs)
-            if (typeof onFinish === 'function') onFinish()
-        }
-
-        const eventHandlers = {
-            periodSelect: function () {
-                const period = ($(this).val())
-                const $selector = $(this).parent()
-                $selector.siblings('div.cron-input').hide()
-                $selector.siblings().find('select option').removeAttr('selected')
-                $selector.siblings().find('select option:first').attr('selected', 'selected')
-                $selector.siblings('div.cron-start-time').show()
-                $selector.siblings('div.cron-start-time').children('select.cron-clock-hour').val('12')
-                switch (period) {
-                    case 'Minutes':
-                        $selector.siblings('div.cron-minutes')
-                            .show()
-                            .find('select.cron-minutes-select').val('1')
-                        $selector.siblings('div.cron-start-time').hide()
-                        break
-                    case 'Hourly': {
-                        const $hourlyEl = $selector.siblings('div.cron-hourly')
-                        $hourlyEl.show()
-                            .find('input[name=hourlyType][value=every]').prop('checked', true)
-                        $hourlyEl.find('select.cron-hourly-hour').val('12')
-                        $selector.siblings('div.cron-start-time').hide()
-                    }
-                        break
-                    case 'Daily': {
-                        const $dailyEl = $selector.siblings('div.cron-daily')
-                        $dailyEl.show()
-                            .find('input[name=dailyType][value=every]').prop('checked', true)
-                    }
-                        break
-                    case 'Weekly':
-                        $selector.siblings('div.cron-weekly')
-                            .show()
-                            .find('input[type=checkbox]').prop('checked', false)
-                        break
-                    case 'Monthly': {
-                        const $monthlyEl = $selector.siblings('div.cron-monthly')
-                        $monthlyEl.show()
-                            .find('input[name=monthlyType][value=byDay]').prop('checked', true)
-                    }
-                        break
-                    case 'Yearly': {
-                        const $yearlyEl = $selector.siblings('div.cron-yearly')
-                        $yearlyEl.show()
-                            .find('input[name=yearlyType][value=byDay]').prop('checked', true)
-                    }
-                        break
-                }
-            }
-        }
-
-        // Public functions
-        $.cronBuilder = function (el, options) {
-            const base = this
-
-            // Access to jQuery and DOM versions of element
-            base.$el = $(el)
-            base.el = el
-
-            // Reverse reference to the DOM object
-            base.$el.data('cronBuilder', base)
-
-            // Initialization
-            base.init = function () {
-                base.options = $.extend({}, $.cronBuilder.defaultOptions, options)
-                base.$el.append(cronInputs.period)
-                base.$el.find('div.cron-select-period label').text(base.options.selectorLabel)
-                base.$el.find('select.cron-period-select')
-                    .append(periodOpts)
-                    .bind('change', eventHandlers.periodSelect)
-
-                addInputElements(base.$el, cronInputs.minutes, function () {
-                    base.$el.find('select.cron-minutes-select').append(minuteOpts)
-                })
-
-                addInputElements(base.$el, cronInputs.hourly, function () {
-                    base.$el.find('select.cron-hourly-select').append(hourOpts)
-                    base.$el.find('select.cron-hourly-hour').append(hourClockOpts)
-                    base.$el.find('select.cron-hourly-minute').append(minuteClockOpts)
-                })
-
-                addInputElements(base.$el, cronInputs.daily, function () {
-                    base.$el.find('select.cron-daily-select').append(dayOpts)
-                })
-
-                addInputElements(base.$el, cronInputs.weekly)
-
-                addInputElements(base.$el, cronInputs.monthly, function () {
-                    base.$el.find('select.cron-monthly-day').append(dayInMonthOpts)
-                    base.$el.find('select.cron-monthly-month').append(monthNumOpts)
-                    base.$el.find('select.cron-monthly-nth-day').append(nthWeekOpts)
-                    base.$el.find('select.cron-monthly-day-of-week').append(dayOfWeekOpts)
-                    base.$el.find('select.cron-monthly-month-by-week').append(monthNumOpts)
-                })
-
-                addInputElements(base.$el, cronInputs.yearly, function () {
-                    base.$el.find('select.cron-yearly-month').append(monthOpts)
-                    base.$el.find('select.cron-yearly-day').append(dayInMonthOpts)
-                    base.$el.find('select.cron-yearly-nth-day').append(nthWeekOpts)
-                    base.$el.find('select.cron-yearly-day-of-week').append(dayOfWeekOpts)
-                    base.$el.find('select.cron-yearly-month-by-week').append(monthOpts)
-                })
-
-                base.$el.append(cronInputs.startTime)
-                base.$el.find('select.cron-clock-hour').append(hourClockOpts)
-                base.$el.find('select.cron-clock-minute').append(minuteClockOpts)
-
-                if (typeof base.options.onChange === 'function') {
-                    base.$el.find('select, input').change(function () {
-                        base.options.onChange(base.getExpression())
-                    })
-                }
-
-                base.$el.find('select.cron-period-select')
-                    .triggerHandler('change')
-            }
-
-            base.getExpression = function () {
-                // var b = c.data("block");
-                const sec = 0 // ignoring seconds by default
-                const year = '*' // every year by default
-                let dow = '?'
-                let month = '*'; let dom = '*'
-                let min = base.$el.find('select.cron-clock-minute').val()
-                let hour = base.$el.find('select.cron-clock-hour').val()
-                const period = base.$el.find('select.cron-period-select').val()
-                switch (period) {
-                    case 'Minutes':
-                        {
-                            const $selector = base.$el.find('div.cron-minutes')
-                            const nmin = $selector.find('select.cron-minutes-select').val()
-                            if (nmin > 1) min = '0/' + nmin
-                            else min = '*'
-                            hour = '*'
-                        }
-                        break
-
-                    case 'Hourly':
-                        {
-                            const $selector = base.$el.find('div.cron-hourly')
-                            if ($selector.find('input[name=hourlyType][value=every]').is(':checked')) {
-                                min = 0
-                                hour = '*'
-                                const nhour = $selector.find('select.cron-hourly-select').val()
-                                if (nhour > 1) hour = '0/' + nhour
-                            } else {
-                                min = $selector.find('select.cron-hourly-minute').val()
-                                hour = $selector.find('select.cron-hourly-hour').val()
-                            }
-                        }
-                        break
-
-                    case 'Daily':
-                        {
-                            const $selector = base.$el.find('div.cron-daily')
-                            if ($selector.find('input[name=dailyType][value=every]').is(':checked')) {
-                                const ndom = $selector.find('select.cron-daily-select').val()
-                                if (ndom > 1) dom = '1/' + ndom
-                            } else {
-                                dom = '?'
-                                dow = 'MON-FRI'
-                            }
-                        }
-                        break
-
-                    case 'Weekly':
-                        {
-                            const $selector = base.$el.find('div.cron-weekly')
-                            const ndow = []
-                            if ($selector.find('input[name=dayOfWeekMon]').is(':checked')) { ndow.push('MON') }
-                            if ($selector.find('input[name=dayOfWeekTue]').is(':checked')) { ndow.push('TUE') }
-                            if ($selector.find('input[name=dayOfWeekWed]').is(':checked')) { ndow.push('WED') }
-                            if ($selector.find('input[name=dayOfWeekThu]').is(':checked')) { ndow.push('THU') }
-                            if ($selector.find('input[name=dayOfWeekFri]').is(':checked')) { ndow.push('FRI') }
-                            if ($selector.find('input[name=dayOfWeekSat]').is(':checked')) { ndow.push('SAT') }
-                            if ($selector.find('input[name=dayOfWeekSun]').is(':checked')) { ndow.push('SUN') }
-                            dow = '*'
-                            dom = '?'
-                            if (ndow.length < 7 && ndow.length > 0) dow = ndow.join(',')
-                        }
-                        break
-
-                    case 'Monthly':
-                        {
-                            const $selector = base.$el.find('div.cron-monthly')
-                            let nmonth
-                            let mnd
-                            if ($selector.find('input[name=monthlyType][value=byDay]').is(':checked')) {
-                                month = '*'
-                                nmonth = $selector.find('select.cron-monthly-month').val()
-                                dom = $selector.find('select.cron-monthly-day').val()
-                                dow = '?'
-                            } else {
-                                mnd = $selector.find('select.cron-monthly-nth-day').val()
-                                dow = $selector.find('select.cron-monthly-day-of-week').val() +
-                                    (mnd === 'L' ? 'L' : '#' + mnd)
-                                nmonth = $selector.find('select.cron-monthly-month-by-week').val()
-                                dom = '?'
-                            }
-                            if (nmonth > 1) month = '1/' + nmonth
-                        }
-                        break
-
-                    case 'Yearly':
-                        {
-                            const $selector = base.$el.find('div.cron-yearly')
-                            let ynd
-                            if ($selector.find('input[name=yearlyType][value=byDay]').is(':checked')) {
-                                dom = $selector.find('select.cron-yearly-day').val()
-                                month = $selector.find('select.cron-yearly-month').val()
-                                dow = '?'
-                            } else {
-                                ynd = $selector.find('select.cron-yearly-nth-day').val()
-                                dow = $selector.find('select.cron-yearly-day-of-week').val() +
-                                    (ynd === 'L' ? 'L' : '#' + ynd)
-                                month = $selector.find('select.cron-yearly-month-by-week').val()
-                                dom = '?'
-                            }
-                        }
-                        break
-
-                    default:
-                        break
-                }
-                return [sec, min, hour, dom, month, dow, year].join(' ')
-            }
-
-            base.init()
-        }
-
-        // Plugin default options
-        $.cronBuilder.defaultOptions = {
-            selectorLabel: 'Select period: '
-        }
-
-        // Plugin definition
-        $.fn.cronBuilder = function (options) {
-            return this.each(function () {
-                // eslint-disable-next-line no-new, new-cap
-                (new $.cronBuilder(this, options))
-            })
-        }
-    }(jQuery));
+    /* global RED, $ */
+    /* global L */
 
     (function () {
         function hasProperty(obj, prop) {
             return Object.prototype.hasOwnProperty.call(obj, prop)
         }
 
-        RED._cron_plus_debug = true // set true at runtime to enable debug output
+        RED._cron_plus_debug = false // set true at runtime to enable debug output
         let map, mapPopup, selectedLocation, selectedLocationInput
         const filesAdded = [] // list of files already added
 
@@ -386,18 +59,18 @@ copies or substantial portions of the Software.
             }
         }
 
-        function checkLoadJsCssFile(filename, filetype, callback) {
+        function checkLoadJsCssFile(filename, filetype, callback, onError) {
             if (filesAdded.indexOf(filename) === -1) {
                 loadJsCssFile(filename, filetype, function () {
                     filesAdded.push(filename)
                     if (callback) callback()
-                })
+                }, onError)
             } else {
                 if (callback) callback()
             }
         }
 
-        function loadJsCssFile(filename, filetype, callback) {
+        function loadJsCssFile(filename, filetype, callback, onError) {
             let fileRef
             if (filetype === 'js') { // if filename is a external JavaScript file
                 fileRef = document.createElement('script')
@@ -409,10 +82,16 @@ copies or substantial portions of the Software.
                 fileRef.setAttribute('type', 'text/css')
                 fileRef.setAttribute('href', filename)
             }
-            if (typeof fileRef !== 'undefined') { document.getElementsByTagName('head')[0].appendChild(fileRef) }
-
-            fileRef.onload = function () {
-                if (callback) callback()
+            if (typeof fileRef !== 'undefined') {
+                fileRef.onload = function () {
+                    if (callback) callback()
+                }
+                fileRef.onerror = function () {
+                    if (onError) onError()
+                }
+                document.getElementsByTagName('head')[0].appendChild(fileRef)
+            } else if (onError) {
+                onError()
             }
         }
 
@@ -634,52 +313,36 @@ copies or substantial portions of the Software.
 
             // add a base layer
             const tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-            const layer = L.tileLayer(tileUrl, {})
-            layer.addTo(map)
-            // add cartodb layer with one sublayer
-            cartodb.createLayer(map, {
-                user_name: 'node-red',
-                type: 'namedmap',
-                options: {
-                    named_map: {
-                        name: 'node-red@ui-scheduler',
-                        params: {
-                            color: '#5CA2D1'
-                        },
-                        layers: [{}]
-                    }
-                }
+            const layer = window.L.tileLayer(tileUrl, {
+                attribution: '&copy; OpenStreetMap contributors'
             })
-                .addTo(map)
-                .done(function (layer) {
-                    layer.setInteraction(true)
-                    if (showPopupOnOpen) {
-                        const content =
-                            '<div><span>Lat:</span> <span>' + selectedLocation.lat + '</span></div>' +
-                            '<div><span>Lon:</span> <span>' + selectedLocation.lng + '</span></div>'
-                        showMapPopup(content, selectedLocation.lat, selectedLocation.lng, map)
-                    }
-
-                    // eslint-disable-next-line no-unused-vars
-                    layer.on('featureClick', function (e, latlng, pos, data, layer) {
-                        if (RED._cron_plus_debug) console.log('click', latlng, data)
-                    })
-                    $('#ui-scheduler-map-dialog').dialog('option', 'position', { my: 'center', at: 'center', of: window })
-                })
+            layer.addTo(map)
+            if (showPopupOnOpen) {
+                const content =
+                    '<div><span>Lat:</span> <span>' + selectedLocation.lat + '</span></div>' +
+                    '<div><span>Lon:</span> <span>' + selectedLocation.lng + '</span></div>'
+                showMapPopup(content, selectedLocation.lat, selectedLocation.lng, map)
+            }
+            $('#ui-scheduler-map-dialog').dialog('option', 'position', { my: 'center', at: 'center', of: window })
+            map.invalidateSize()
         }
 
         function showMap(srcInput) {
             $('#ui-scheduler-map-dialog').dialog('open')
             if (navigator.onLine === true) {
-                $('.ui-scheduler-map-not-loaded').show()
-                $('.ui-scheduler-map-loading').hide()
+                $('.ui-scheduler-map-not-loaded').hide()
+                $('.ui-scheduler-map-loading').show()
                 $('#ui-scheduler-map').hide()
-                const proto = location.protocol === 'https:' ? location.protocol : 'http:'
-                checkLoadJsCssFile(proto + '//libs.cartocdn.com/cartodb.js/v3/3.11/themes/css/cartodb.css', 'css', function () {
-                    checkLoadJsCssFile(proto + '//libs.cartocdn.com/cartodb.js/v3/3.11/cartodb.uncompressed.js', 'js', function () {
+                const showLoadError = function () {
+                    $('.ui-scheduler-map-loading').hide()
+                    $('.ui-scheduler-map-not-loaded').show()
+                    $('#ui-scheduler-map').hide()
+                }
+                checkLoadJsCssFile('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'css', function () {
+                    checkLoadJsCssFile('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'js', function () {
                         createMap(srcInput)
-                    })
-                })
+                    }, showLoadError)
+                }, showLoadError)
             } else {
                 $('.ui-scheduler-map-not-loaded').show()
                 $('.ui-scheduler-map-loading').hide()
@@ -710,236 +373,6 @@ copies or substantial portions of the Software.
             const show = $('#node-input-defaultLocation').typedInput('type') === 'default' || !$('#node-input-defaultLocation').typedInput('type')
             $('.ui-scheduler-node-input-option-location-div').toggleClass('ui-scheduler-hide-per-location', !show)
         }
-
-        $.widget('custom.combobox', {
-            _create: function () {
-                const that = this
-                this.input = this.element
-                this.input.addClass('red-ui-typedInput-input')
-                this.elementDiv = $(this.input).wrap('<div>').parent().addClass('red-ui-typedInput-input-wrap')
-                this.uiSelect = $(this.elementDiv).wrap($('<div>', { style: this.options.style })).parent()
-
-                const attrStyle = this.options.style || this.element.attr('style')
-                this.uiWidth = this.input.outerWidth()
-                this.input.css('paddingLeft', 5)
-
-                let m
-                if ((m = /width\s*:\s*(calc\s*\(.*\)|\d+(%|px))/i.exec(attrStyle)) !== null) {
-                    this.input.css('width', 'calc(100% - 4px)')
-                    this.uiSelect.width(m[1])
-                    this.uiWidth = null
-                } else {
-                    this.uiSelect.width(this.uiWidth)
-                }
-
-                ['Right', 'Left'].forEach(function (d) {
-                    const m = that.element.css('margin' + d)
-                    that.uiSelect.css('margin' + d, m)
-                    that.input.css('margin' + d, 1)
-                })
-
-                this.uiSelect.addClass('red-ui-typedInput-container')
-
-                this.input.on('change', function () {
-                    that.validate()
-                })
-
-                this.button = $('<button tabindex="0" class="red-ui-typedInput-option-expand" style="display:inline-block;width: 20px"><span class="red-ui-typedInput-option-caret"><i class="red-ui-typedInput-icon fa fa-caret-down"></i></span></button>').appendTo(this.uiSelect)
-                // this.buttonLabel = $('<span class="red-ui-typedInput-option-label"></span>').prependTo(this.button);
-                this.button.on('click', function (event) {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    that._showDropdownMenu()
-                }).on('keydown', function (evt) {
-                    if (evt.keyCode === 40 /* down */) {
-                        that._showDropdownMenu()
-                    }
-                    evt.stopPropagation()
-                }).on('blur', function () {
-                    that.uiSelect.removeClass('red-ui-typedInput-focus')
-                }).on('focus', function () {
-                    that.uiSelect.addClass('red-ui-typedInput-focus')
-                })
-                this.menu = this._createMenu(this.options.menu)
-            },
-            _createMenu: function (options) {
-                if (RED._cron_plus_debug) console.log('combobox -> _createMenu  options:', options)
-                const that = this
-                this.disarmClick = false
-                options = options || {}
-                const menu = $('<div>').addClass('red-ui-typedInput-options red-ui-editor-dialog')
-                const callback = options.options ? options.options.callback : null
-                const beforeSelect = options.options ? options.options.beforeSelect : null
-                const menuItems = options.menu || []
-                menuItems.forEach(function (opt) {
-                    if (typeof opt === 'string') {
-                        opt = { value: opt, label: opt }
-                    }
-                    const op = $('<a href="#"></a>').attr('value', opt.value).appendTo(menu)
-                    if (opt.label) {
-                        op.text(opt.label)
-                    }
-                    if (opt.title) {
-                        op.prop('title', opt.title)
-                    }
-                    if (opt.icon) {
-                        if (opt.icon.indexOf('<') === 0) {
-                            $(opt.icon).prependTo(op)
-                        } else if (opt.icon.indexOf('/') !== -1) {
-                            $('<img>', { src: opt.icon, style: 'margin-right: 4px; height: 18px;' }).prependTo(op)
-                        } else {
-                            $('<i>', { class: 'red-ui-typedInput-icon ' + opt.icon }).prependTo(op)
-                        }
-                    } else {
-                        op.css({ paddingLeft: '18px' })
-                    }
-                    if (!opt.icon && !opt.label) {
-                        op.text(opt.value)
-                    }
-
-                    op.on('click', function (event) {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        let cancel = false
-                        if (beforeSelect) {
-                            cancel = beforeSelect(opt)
-                        }
-                        if (!cancel) {
-                            if (callback) {
-                                that.value(callback(opt.value))
-                            } else {
-                                that.value(opt.value)
-                            }
-                        }
-
-                        that._hideMenu(menu)
-                    })
-                })
-                menu.css({ display: 'none' })
-                menu.appendTo(document.body)
-
-                menu.on('keydown', function (evt) {
-                    if (evt.keyCode === 40/* down */) {
-                        evt.preventDefault()
-                        $(this).children(':focus').next().trigger('focus')
-                    } else if (evt.keyCode === 38/* up */) {
-                        evt.preventDefault()
-                        $(this).children(':focus').prev().trigger('focus')
-                    } else if (evt.keyCode === 27/* escape */) {
-                        evt.preventDefault()
-                        that._hideMenu(menu)
-                    }
-                    evt.stopPropagation()
-                })
-                return menu
-            },
-            _showDropdownMenu: function () {
-                if (this.menu) {
-                    this.menu.css({
-                        minWidth: this.uiSelect.width()
-                    })
-                    this._showMenu(this.menu, this.button)
-                }
-            },
-            _hideMenu: function (menu) {
-                $(document).off('mousedown.red-ui-typedInput-close-property-select')
-                menu.hide()
-                menu.css({
-                    height: 'auto'
-                })
-                this.input.trigger('focus')
-                // this.button.trigger("focus");
-            },
-            _showMenu: function (menu, relativeTo) {
-                if (this.disarmClick) {
-                    this.disarmClick = false
-                    return
-                }
-                const that = this
-                // var pos = relativeTo.offset();
-                // var height = relativeTo.height();
-                const pos = this.uiSelect.offset()
-                const height = this.uiSelect.height()
-                const menuHeight = menu.height()
-                const menuWidth = menu.width()
-                let top = (height + pos.top)
-                let left = pos.left
-                if (left + menuWidth > $(window).width()) {
-                    left -= (left + menuWidth) - $(window).width() + 5
-                }
-                if (top + menuHeight > $(window).height()) {
-                    top -= (top + menuHeight) - $(window).height() + 5
-                }
-                if (top < 0) {
-                    menu.height(menuHeight + top)
-                    top = 0
-                }
-                menu.css({
-                    top: top + 'px',
-                    left: (left) + 'px'
-                })
-                menu.slideDown(100)
-                this._delay(function () {
-                    that.uiSelect.addClass('red-ui-typedInput-focus')
-                    $(document).on('mousedown.red-ui-typedInput-close-property-select', function (event) {
-                        if (!$(event.target).closest(menu).length) {
-                            that._hideMenu(menu)
-                        }
-                        if ($(event.target).closest(relativeTo).length) {
-                            that.disarmClick = true
-                            event.preventDefault()
-                        }
-                    })
-                })
-            },
-            _destroy: function () {
-                if (this.menu) {
-                    this.menu.remove()
-                }
-                this.button.remove()
-                this.element.unwrap()
-                this.element.unwrap()
-                this.input.removeClass('red-ui-typedInput-input')
-            },
-            value: function (value) {
-                const that = this
-                if (!arguments.length) {
-                    return that.input.val()
-                } else {
-                    that.input.val(value)
-                    that.validate()
-                }
-            },
-            validate: function () {
-                let ok
-                const value = this.value()
-                const _validate = this.options.validate// || this.validate;
-                if (!_validate || typeof _validate !== 'function') {
-                    ok = true
-                } else {
-                    ok = _validate(value)
-                }
-                if (ok) {
-                    this.uiSelect.removeClass('input-error')
-                } else {
-                    this.uiSelect.addClass('input-error')
-                }
-                return ok
-            },
-            showMenu: function () {
-                this.button.show()
-            },
-            hideMenu: function () {
-                this.button.hide()
-            },
-            show: function () {
-                this.uiSelect.show()
-            },
-            hide: function () {
-                this.uiSelect.hide()
-            }
-
-        })
 
         RED.nodes.registerType('ui-scheduler', {
             category: RED._('@flowfuse/node-red-dashboard/ui-base:ui-base.label.category'),
@@ -2378,26 +1811,6 @@ copies or substantial portions of the Software.
                     // }
                     // locationGroup.appendTo(cell2)
 
-                    // locationButton.on('click', function () {
-                    //     $('#ui-scheduler-map-dialog').dialog('open')
-                    //     selectedLocationInput = $(this).closest('li').find('.node-input-option-location')
-                    //     if (navigator.onLine === true) {
-                    //         $('.ui-scheduler-map-not-loaded').show()
-                    //         $('.ui-scheduler-map-loading').hide()
-                    //         $('#ui-scheduler-map').hide()
-                    //         const proto = location.protocol === 'https:' ? location.protocol : 'http:'
-                    //         checkLoadJsCssFile(proto + '//libs.cartocdn.com/cartodb.js/v3/3.11/themes/css/cartodb.css', 'css', function () {
-                    //             checkLoadJsCssFile(proto + '//libs.cartocdn.com/cartodb.js/v3/3.11/cartodb.uncompressed.js', 'js', function () {
-                    //             })
-                    //             createMap(selectedLocationInput)
-                    //         })
-                    //     } else {
-                    //         $('.ui-scheduler-map-not-loaded').show()
-                    //         $('.ui-scheduler-map-loading').hide()
-                    //         $('#ui-scheduler-map').hide()
-                    //     }
-                    // })
-
                     // offset fields
                     const offsetField = $('<input/>', { class: 'node-input-option-offset', type: 'number', min: -1439, max: 1439, style: solarOffsetStyle, value: option.offset || 0, placeholder: 'offset' }).appendTo(cell2Solar)
                     offsetField.prop('title', 'Minutes Offset +/- 1439')
@@ -3260,230 +2673,4 @@ copies or substantial portions of the Software.
                 </div>
             </div>
         </div>
-
-        <style>
-            #ui-scheduler-map > div.leaflet-map-pane > div.leaflet-objects-pane > div.leaflet-popup-pane > div > div.leaflet-popup-content-wrapper,
-            #ui-scheduler-map > div.leaflet-map-pane > div.leaflet-objects-pane > div.leaflet-popup-pane > div > div.leaflet-popup-tip-container > div {
-                background-color: var(--red-ui-primary-background);
-                color: var(--red-ui-primary-text-color);
-            }
-            #ui-scheduler-map > div.leaflet-control-container > div.leaflet-top.leaflet-left > div > a.leaflet-control-zoom-in,
-            #ui-scheduler-map > div.leaflet-control-container > div.leaflet-top.leaflet-left > div > a.leaflet-control-zoom-out {
-                background-color: var(--red-ui-primary-background);
-                color: var(--red-ui-primary-text-color);
-            }
-    
-            .cron-select-period {
-                padding: 5px 5px 0px 5px;
-            }
-    
-            .cron-input {
-                padding: 5px 5px 0px 5px;
-            }
-    
-            .cron-select-period select,
-            .cron-input select,
-            .cron-input input[type=radio], 
-            .cron-input input[type=checkbox] {
-                margin-left: 5px;
-                margin-right: 5px;
-            }        
-    
-            table.ui-scheduler-table {
-                border: solid 1px var(--red-ui-secondary-background);
-                border-collapse: collapse;
-                border-spacing: 0;
-            }
-            table.ui-scheduler-table th {
-                background-color: var(--red-ui-primary-background);
-                border: solid 1px var(--red-ui-secondary-background);
-                color: var(--red-ui-primary-text-color);
-                text-align: left;
-            }
-            table.ui-scheduler-table > tr > td {
-                font-family: monospace;
-                font-size: 10pt;
-                border: solid 1px var(--red-ui-secondary-background);
-                color: var(--red-ui-primary-text-color);
-                background: var(--red-ui-tertiary-background);
-            }
-            .ui-scheduler-form-row > label {
-                width: 120px !important;
-            }
-            .ui-scheduler-advanced-options-form-row {
-                width: 500px !important;
-            }
-            .ui-scheduler-expression-tip {
-                background: var(--red-ui-primary-background);
-                color: var(--red-ui-primary-text-color);
-                width: 100%;
-                max-width: 500px;
-                max-height: 300px;
-                overflow: auto;
-                font-size: 10px;
-            }
-            .ui-scheduler-form-tip {
-                background: var(--red-ui-primary-background);
-                color: var(--red-ui-primary-text-color);
-                padding: 6px 6px;
-                vertical-align: middle;
-                font-size: 12px;
-                line-height: 20px;
-                box-sizing: border-box;
-                overflow: auto;
-                word-break: keep-all;
-            }
-            .ui-scheduler-form-tip > div {
-                white-space: pre-wrap;
-            }
-            span .ui-scheduler-form-tip {
-                border-radius: 2px;
-                border: 1px solid var(--red-ui-secondary-background);
-                border-radius: 4px;
-                display: inline-block;
-            }
-            .ui-scheduler-form-tip-spacer {
-                display: inline-block;
-                width: 100px
-            }
-            .ui-scheduler-expression {
-                font-family: monospace;
-                padding-left: 5px;
-                padding-right: 5px;
-                text-align: left;
-                height: 30px;
-                vertical-align: middle;
-                border-bottom: 1px solid var(--red-ui-primary-text-color)
-            }
-            #ui-scheduler-map {
-                height: 100%;
-                padding: 0;
-                margin: 0;
-            }
-            .ui-scheduler-hide-per-location {
-                display: none !important;
-                visibility: hidden;
-            }
-            .ui-scheduler-hide-location {
-                display: none !important;
-                visibility: hidden;
-            }
-            .ui-scheduler-fullscreen-element {
-                padding: 15px;
-                z-index: 99999;
-                background-color: var(--red-ui-form-background);
-            }
-            .ui-scheduler-expanded-element {
-                position: fixed;
-                z-index: 99999;
-                top: 0px;
-                left: 0px;
-                bottom: 0px;
-                right: 0px;
-                visibility: visible;
-                height: unset !important;
-                width: unset !important;
-                padding: 15px;
-                margin: 0px;
-                background-color: var(--red-ui-form-background);
-            }
-            .ui-scheduler-vanish-element {
-                display: none !important;
-                visibility: hidden !important;
-            }
-            .ui-scheduler-map-dialog-content {
-                padding: 0px 0px 0px 0px;
-            }
-            .ui-scheduler-map-not-loaded {
-                padding: 2px 10px 2px 10px;
-            }
-            .ui-scheduler-map-loading {
-                padding: 2px 10px 2px 10px;
-            }
-            .ui-scheduler-coordinates {
-                font-family: monospace;
-                background: var(--red-ui-primary-text-color);
-                color: var(--red-ui-primary-background);
-                padding-left: 5px;
-                padding-right: 5px;
-                border: 1px solid var(--red-ui-secondary-background);
-            }
-            .ui-scheduler-link-button {
-                background: none!important;
-                border: none!important;
-                padding: 0!important;
-                cursor: pointer!important;
-                color: var(--red-ui-primary-text-color);
-            }
-            .ui-scheduler-solar-events-table {
-                font-size: smaller;
-                padding: 0px !important;
-                margin: 0px !important;
-                width: 100%;
-                overflow-wrap: break-word;
-                border: 1px solid;
-            }
-            .ui-scheduler-solar-events-table tr td {
-                border: 1px dotted;
-            }
-            .ui-scheduler-solar-events-table tr th {
-                text-align: left;
-                border: 1px dotted;
-            }
-            pre.ui-scheduler-code {
-                white-space: pre;
-                font-size: 9px;
-                position: relative;
-                overflow: auto;
-                margin: 5px 0;
-                padding: 1rem;
-                border-radius: 4px;
-            }
-            .nr-db-ui-manual-size-row {
-                display: none;
-            }
-            .ui-scheduler-advanced-options {
-            border: 1px solid var(--red-ui-form-input-border-color);
-            border-radius: 4px;
-            margin: 10px 0;
-            }
-            .ui-scheduler-options-header {
-                background-color: var(--red-ui-secondary-background);
-                padding: 8px 15px;
-                cursor: pointer;
-            }
-            .ui-scheduler-expand-button {
-                background: none;
-                border: none;
-                color: var(--red-ui-primary-text-color);
-                font-size: 14px;
-            }
-            .ui-scheduler-expand-button i {
-                transition: transform 0.2s;
-                margin-right: 8px;
-            }
-            .ui-scheduler-options-content {
-                padding: 15px;
-                background-color: var(--red-ui-primary-background);
-            }
-            .checkbox-group {
-                display: grid;
-                grid-template-columns: 1fr; /* Ensures a single column layout */
-                gap: 10px;
-                margin-top: 8px;
-            }
-            .checkbox-group label {
-                display: flex;
-                align-items: center;
-                gap: 6px;
-            }
-            /* Apply a red border to elements with error classes */
-            .input-error-type,
-            .input-error-period {
-                border: 1px solid red;
-            }
-            .advanced-error {
-                color: red;
-            }
-        </style>  
     </script>

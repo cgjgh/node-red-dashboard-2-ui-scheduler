@@ -31,9 +31,9 @@
                 </v-expansion-panel>
                 <v-expansion-panel :title="t('cronInfo')">
                     <v-expansion-panel-text>
-                        <CronFieldsTable class="mb-4" />
+                        <CronFieldsTable :t="t" class="mb-4" />
                         <v-divider />
-                        <CronSpecialCharacters />
+                        <CronSpecialCharacters :t="t" />
                     </v-expansion-panel-text>
                 </v-expansion-panel>
             </v-expansion-panels>
