@@ -93,4 +93,24 @@ describe('package and repository hygiene', () => {
             )
         }
     })
+
+    it('configures Release Please and the unified release workflow', () => {
+        const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'))
+        const configPath = path.join(rootDir, 'release-please-config.json')
+        const manifestPath = path.join(rootDir, '.release-please-manifest.json')
+        const releaseWorkflowPath = path.join(rootDir, '.github', 'workflows', 'release.yml')
+        const legacyPublishPath = path.join(rootDir, '.github', 'workflows', 'npm-publish.yml')
+
+        assert.ok(fs.existsSync(configPath), 'release-please-config.json should exist')
+        const config = JSON.parse(fs.readFileSync(configPath, 'utf8'))
+        assert.ok(config.packages && config.packages['.'], 'release-please-config.json should configure root package "."')
+        assert.equal(config.packages['.']['release-type'], 'node')
+
+        assert.ok(fs.existsSync(manifestPath), '.release-please-manifest.json should exist')
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+        assert.equal(manifest['.'], pkg.version)
+
+        assert.ok(fs.existsSync(releaseWorkflowPath), '.github/workflows/release.yml should exist')
+        assert.equal(fs.existsSync(legacyPublishPath), false, 'legacy npm-publish.yml should be removed')
+    })
 })
