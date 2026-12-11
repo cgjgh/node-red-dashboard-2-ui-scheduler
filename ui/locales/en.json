@@ -182,5 +182,8 @@
     "cronCharLDesc": "Represents the last day in the Day of the Month or Day of the Week fields.",
     "cronCharWDesc": "Represents the weekday closest to a given day in the Day of the Month field. This character is useful for ensuring tasks only run on weekdays.",
     "cronCharHashDesc": "The hashtag is used to specify the nth occurrence of a day of the week in a month. For example, `5#3` in the Day of the Week field runs a cron job on the third Friday of the month.",
-    "cronCharCommaDesc": "The comma allows for specific, non-sequential time points to be defined within the cron schedule. Using `15,45` in the minute field runs the task at 15 and 45 minutes past the hour."
+    "cronCharCommaDesc": "The comma allows for specific, non-sequential time points to be defined within the cron schedule. Using `15,45` in the minute field runs the task at 15 and 45 minutes past the hour.",
+    "intervalDays": "Interval (days)",
+    "startDate": "Start Date",
+    "everyXDays": "Every {count} days"
 }

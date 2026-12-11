@@ -121,12 +121,12 @@
                     <v-list-item v-if="item.time" class="prepend-icon-spacing">
                         <template #prepend>
                             <v-icon
-                                :icon="item.timespan === 'time' ? 'mdi-clock-start' : 'mdi-clock'"
-                                :color="item.timespan === 'time' ? 'green' : undefined"
+                                :icon="['time', 'solar'].includes(item.timespan) ? 'mdi-clock-start' : 'mdi-clock'"
+                                :color="['time', 'solar'].includes(item.timespan) ? 'green' : undefined"
                             />
                         </template>
                         <v-list-item-title>
-                            {{ item.timespan === 'time' ? t('startTime') : t('time') }}
+                            {{ ['time', 'solar'].includes(item.timespan) ? t('startTime') : t('time') }}
                         </v-list-item-title>
                         <v-list-item-subtitle>{{ formatTimeValue(item.time) }}</v-list-item-subtitle>
                     </v-list-item>
@@ -168,6 +168,22 @@
                         <v-list-item-subtitle>{{ item.hourlyInterval }}</v-list-item-subtitle>
                     </v-list-item>
 
+                    <v-list-item v-if="Number(item.dailyInterval) > 1" class="prepend-icon-spacing">
+                        <template #prepend>
+                            <v-icon>mdi-repeat</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('intervalDays') }}</v-list-item-title>
+                        <v-list-item-subtitle>{{ item.dailyInterval }}</v-list-item-subtitle>
+                    </v-list-item>
+
+                    <v-list-item v-if="item.startDate && Number(item.dailyInterval) > 1" class="prepend-icon-spacing">
+                        <template #prepend>
+                            <v-icon>mdi-calendar-start</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('startDate') }}</v-list-item-title>
+                        <v-list-item-subtitle>{{ item.startDate }}</v-list-item-subtitle>
+                    </v-list-item>
+
                     <v-list-item v-if="item.calculatedDurationPretty" class="prepend-icon-spacing">
                         <template #prepend>
                             <v-icon>mdi-timer-sand</v-icon>
@@ -176,8 +192,8 @@
                         <v-list-item-subtitle>{{ item.calculatedDurationPretty }}</v-list-item-subtitle>
                     </v-list-item>
 
-                    <v-divider v-if="(item.scheduleType === 'solar' && item.timespan !== false) || item.solarDays" />
-                    <v-list-subheader v-if="item.solarEvent">{{ t('solar') }}</v-list-subheader>
+                    <v-divider v-if="(item.scheduleType === 'solar' && item.timespan !== false) || item.solarDays || item.timespan === 'solar'" />
+                    <v-list-subheader v-if="item.solarEvent || item.solarEventEnd">{{ t('solar') }}</v-list-subheader>
 
                     <v-list-item v-if="item.solarEvent" class="prepend-icon-spacing">
                         <template #prepend>
@@ -193,6 +209,22 @@
                         </template>
                         <v-list-item-title>{{ t('offset') }}</v-list-item-title>
                         <v-list-item-subtitle>{{ item.offset }}</v-list-item-subtitle>
+                    </v-list-item>
+
+                    <v-list-item v-if="item.timespan === 'solar' && item.solarEventEnd" class="prepend-icon-spacing">
+                        <template #prepend>
+                            <v-icon color="red">mdi-weather-sunset-down</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('endEvent') }}</v-list-item-title>
+                        <v-list-item-subtitle>{{ mapSolarEvent(item.solarEventEnd) }}</v-list-item-subtitle>
+                    </v-list-item>
+
+                    <v-list-item v-if="item.timespan === 'solar' && item.offsetEnd" class="prepend-icon-spacing">
+                        <template #prepend>
+                            <v-icon>mdi-plus-minus</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('offset') }}</v-list-item-title>
+                        <v-list-item-subtitle>{{ item.offsetEnd }}</v-list-item-subtitle>
                     </v-list-item>
 
                     <v-list-subheader v-if="item.scheduleType === 'cron'">

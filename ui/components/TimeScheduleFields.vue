@@ -59,6 +59,34 @@
         <v-row justify="center">
             <v-col v-if="form.period === 'daily'" cols="12" class="d-flex justify-center">
                 <v-select
+                    data-cy="daily-interval-select"
+                    :model-value="form.dailyInterval || 1"
+                    :items="dayIntervals"
+                    :label="t('intervalDays')"
+                    @update:model-value="updateField('dailyInterval', $event)"
+                >
+                    <template #prepend-inner>
+                        <v-icon>mdi-repeat</v-icon>
+                    </template>
+                </v-select>
+            </v-col>
+
+            <v-col v-if="form.period === 'daily' && Number(form.dailyInterval || 1) > 1" cols="12" class="d-flex justify-center">
+                <v-text-field
+                    data-cy="start-date-input"
+                    :model-value="form.startDate"
+                    :label="t('startDate')"
+                    type="date"
+                    @update:model-value="updateField('startDate', $event)"
+                >
+                    <template #prepend-inner>
+                        <v-icon>mdi-calendar-start</v-icon>
+                    </template>
+                </v-text-field>
+            </v-col>
+
+            <v-col v-if="form.period === 'daily' && Number(form.dailyInterval || 1) === 1" cols="12" class="d-flex justify-center">
+                <v-select
                     :model-value="form.dailyDays"
                     :items="daysOfWeek"
                     :label="t('selectDays')"
@@ -194,12 +222,12 @@
                     :focused="modalTime"
                     readonly
                     :rules="[rules.required]"
-                    :label="form.timespan === 'time' ? t('startTime') : t('time')"
+                    :label="['time', 'solar'].includes(form.timespan) ? t('startTime') : t('time')"
                 >
                     <template #prepend-inner>
                         <v-icon
-                            :color="form.timespan === 'time' ? 'green' : undefined"
-                            :icon="form.timespan === 'time' ? 'mdi-clock-start' : 'mdi-clock-time-four-outline'"
+                            :color="['time', 'solar'].includes(form.timespan) ? 'green' : undefined"
+                            :icon="['time', 'solar'].includes(form.timespan) ? 'mdi-clock-start' : 'mdi-clock-time-four-outline'"
                         />
                     </template>
                     <v-dialog v-model="modalTime" activator="parent" width="auto">
@@ -216,15 +244,15 @@
                 <v-text-field
                     v-else
                     :model-value="form.time"
-                    :label="form.timespan === 'time' ? t('startTime') : t('time')"
+                    :label="['time', 'solar'].includes(form.timespan) ? t('startTime') : t('time')"
                     type="time"
                     :rules="[rules.required]"
                     @update:model-value="updateField('time', $event)"
                 >
                     <template #prepend-inner>
                         <v-icon
-                            :color="form.timespan === 'time' ? 'green' : undefined"
-                            :icon="form.timespan === 'time' ? 'mdi-clock-start' : 'mdi-clock-time-four-outline'"
+                            :color="['time', 'solar'].includes(form.timespan) ? 'green' : undefined"
+                            :icon="['time', 'solar'].includes(form.timespan) ? 'mdi-clock-start' : 'mdi-clock-time-four-outline'"
                         />
                     </template>
                 </v-text-field>
@@ -271,9 +299,46 @@
                     </template>
                 </v-text-field>
             </v-col>
+
+            <v-col
+                v-if="form.timespan === 'solar' && form.period !== 'minutes' && form.period !== 'hourly'"
+                cols="12"
+                class="d-flex justify-center"
+            >
+                <v-select
+                    :model-value="form.solarEventEnd"
+                    :items="solarEvents"
+                    :label="t('endEvent')"
+                    required
+                    :rules="[rules.required]"
+                    @update:model-value="updateField('solarEventEnd', $event)"
+                >
+                    <template #prepend-inner>
+                        <v-icon color="red">mdi-weather-sunset-down</v-icon>
+                    </template>
+                </v-select>
+            </v-col>
+
+            <v-col
+                v-if="form.timespan === 'solar' && form.period !== 'minutes' && form.period !== 'hourly'"
+                cols="12"
+                class="d-flex justify-center"
+            >
+                <v-select
+                    :model-value="form.offsetEnd"
+                    :items="offsetItems"
+                    :label="t('offsetMinutes')"
+                    :rules="[rules.requiredNumber]"
+                    @update:model-value="updateField('offsetEnd', $event)"
+                >
+                    <template #prepend-inner>
+                        <v-icon>mdi-plus-minus</v-icon>
+                    </template>
+                </v-select>
+            </v-col>
         </v-row>
 
-        <v-row v-if="form.period !== 'minutes' && form.period !== 'hourly' && timespanMode === 'optional'" justify="center" no-gutters>
+        <v-row v-if="form.period !== 'minutes' && form.period !== 'hourly' && timespanMode !== 'disabled' && (timespanMode === 'optional' || uiProps.uiOptionSolar)" justify="center" no-gutters>
             <v-col cols="12" class="d-flex justify-center">
                 <v-label>{{ t('timespan') }}</v-label>
             </v-col>
@@ -288,11 +353,14 @@
                     rounded="xl"
                     @update:model-value="onTimespanUpdate"
                 >
-                    <v-btn prepend-icon="mdi-circle-off-outline" :value="false">
+                    <v-btn v-if="timespanMode !== 'required'" prepend-icon="mdi-circle-off-outline" :value="false">
                         {{ t('none') }}
                     </v-btn>
                     <v-btn prepend-icon="mdi-clock-end" value="time">
                         {{ t('endTime') }}
+                    </v-btn>
+                    <v-btn v-if="uiProps.uiOptionSolar" prepend-icon="mdi-weather-sunset" value="solar">
+                        {{ t('solar') }}
                     </v-btn>
                 </v-btn-toggle>
             </v-col>
@@ -326,6 +394,14 @@ export default {
             type: Array,
             default: () => []
         },
+        solarEvents: {
+            type: Array,
+            default: () => []
+        },
+        offsetItems: {
+            type: Array,
+            default: () => []
+        },
         rules: {
             type: Object,
             required: true
@@ -348,6 +424,9 @@ export default {
         },
         hourIntervals () {
             return generateNumberArray(1, 23)
+        },
+        dayIntervals () {
+            return generateNumberArray(1, 31)
         },
         formattedTime () {
             return formatTime(this.form.time, this.uiProps.use24HourFormat)

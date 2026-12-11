@@ -68,7 +68,8 @@
       "firstDayOfWeek": "First Day of Week",
       "uiOptionTimespanOptional": "Optional",
       "uiOptionTimespanRequired": "Required",
-      "uiOptionTimespanDisabled": "Disabled"
+      "uiOptionTimespanDisabled": "Disabled",
+      "blockDuplicateMessages": "Block duplicate messages until value changes"
     },
     "days": {
       "sunday": "Sunday",

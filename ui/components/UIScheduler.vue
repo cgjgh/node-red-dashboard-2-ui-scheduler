@@ -43,6 +43,7 @@
             :validationResult="validationResult"
             :isDuplicateName="isNameDuplicate()"
             :isTimespan="isTimespan"
+            :topics="topics"
             :daysOfWeek="daysOfWeek"
             :months="months"
             :localizedDaysOfMonth="localizedDaysOfMonth"
@@ -234,6 +235,10 @@ export default {
         },
         schedules () {
             return this.getProperty('schedules') || []
+        },
+        topics () {
+            const dynamic = this.getProperty('topics')
+            return Array.isArray(dynamic) && dynamic.length > 0 ? dynamic : (this.props.topics || [])
         },
         anyScheduleEnabled () {
             return this.filteredSchedules.some(schedule => schedule.enabled)
@@ -507,6 +512,9 @@ export default {
             if (updates.label) {
                 this.updateDynamicProperty('label', updates.label)
             }
+            if (Array.isArray(updates.topics)) {
+                this.updateDynamicProperty('topics', updates.topics)
+            }
         },
         handleRowClick (event, row) {
             const name = row?.item?.name
@@ -591,7 +599,11 @@ export default {
                 }
                 if (timespanMode === 'required') {
                     if (value === 'time') {
-                        this.form.timespan = ['minutes', 'hourly'].includes(this.form.period) ? 'duration' : 'time'
+                        if (['minutes', 'hourly'].includes(this.form.period)) {
+                            this.form.timespan = 'duration'
+                        } else if (!['time', 'solar'].includes(this.form.timespan)) {
+                            this.form.timespan = 'time'
+                        }
                         if (this.form.timespan === 'time' && !this.form.endTime) {
                             this.form.endTime = computeEndTimeFromStart(this.form.time, 'time')
                         }
@@ -601,12 +613,12 @@ export default {
                         this.form.timespan = 'solar'
                     }
                 } else {
-                    if (value === 'cron' && this.form.timespan === 'time') {
+                    if (value === 'cron' && ['time', 'solar'].includes(this.form.timespan)) {
                         this.form.timespan = false
                     } else if (value === 'time') {
                         if (['daily', 'weekly', 'monthly', 'yearly'].includes(this.form.period) && this.form.timespan === 'duration') {
                             this.form.timespan = false
-                        } else if (['minutes', 'hourly'].includes(this.form.period) && this.form.timespan === 'time') {
+                        } else if (['minutes', 'hourly'].includes(this.form.period) && ['time', 'solar'].includes(this.form.timespan)) {
                             this.form.timespan = false
                         }
                     }
@@ -614,13 +626,17 @@ export default {
             } else if (field === 'period') {
                 if (this.form.scheduleType === 'time') {
                     if (timespanMode === 'required') {
-                        this.form.timespan = ['minutes', 'hourly'].includes(value) ? 'duration' : 'time'
+                        if (['minutes', 'hourly'].includes(value)) {
+                            this.form.timespan = 'duration'
+                        } else if (!['time', 'solar'].includes(this.form.timespan)) {
+                            this.form.timespan = 'time'
+                        }
                         if (this.form.timespan === 'time' && !this.form.endTime) {
                             this.form.endTime = computeEndTimeFromStart(this.form.time, 'time')
                         }
                     } else if (['daily', 'weekly', 'monthly', 'yearly'].includes(value) && this.form.timespan === 'duration') {
                         this.form.timespan = false
-                    } else if (['minutes', 'hourly'].includes(value) && this.form.timespan === 'time') {
+                    } else if (['minutes', 'hourly'].includes(value) && ['time', 'solar'].includes(this.form.timespan)) {
                         this.form.timespan = false
                     }
                 }
@@ -691,7 +707,7 @@ export default {
         },
         resetForm () {
             this.form = createDefaultFormState({
-                props: this.props,
+                props: { ...this.props, topics: this.topics },
                 schedules: this.schedules,
                 selectedTopic: this.selectedTopic,
                 baseScheduleName: this.t('schedule')

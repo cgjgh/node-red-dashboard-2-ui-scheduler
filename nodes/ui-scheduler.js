@@ -89,6 +89,9 @@ module.exports = function (RED) {
         node.sendStateInterval = config.sendStateInterval
         node.sendActiveState = config.sendActiveState
         node.sendInactiveState = config.sendInactiveState
+        node.blockDuplicateMessages = Boolean(config.blockDuplicateMessages)
+        node.lastSentPayloads = new Map()
+        node.dynamicTopics = false
         node.topics = config.topics || ['Topic 1']
         node.customPayloads = config.customPayloads || []
         node.fanOut = false
@@ -204,6 +207,7 @@ module.exports = function (RED) {
                 node.schedules = []
                 const schedules = node.schedules
                 base.stores.state.set(base, node, null, 'schedules', [])
+                base.stores.state.set(base, node, null, 'topics', node.topics)
                 const cmds = []
                 for (let iOpt = 0; iOpt < node.options.length; iOpt++) {
                     const opt = node.options[iOpt]
@@ -308,6 +312,7 @@ module.exports = function (RED) {
                 node.sendStateTask = null
             }
             deleteAllTasksFromSchedules(node)
+            if (node.lastSentPayloads) node.lastSentPayloads.clear()
             if (clockMonitor) clearInterval(clockMonitor)
             if (done && typeof done === 'function') done()
         })

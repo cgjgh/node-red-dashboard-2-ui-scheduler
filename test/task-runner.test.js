@@ -496,4 +496,131 @@ describe('nodes/lib/task-runner', () => {
             }
         }
     })
+
+    it('blocks duplicate output messages per topic until value changes unless manually triggered (#49)', async () => {
+        const red = createMockRED()
+        const node = createMockNode({
+            topics: ['t1', 't2'],
+            blockDuplicateMessages: true,
+            lastSentPayloads: new Map(),
+            customPayloads: [
+                { id: 'cp-on', value: { state: 'ON' } },
+                { id: 'cp-off', value: { state: 'OFF' } }
+            ]
+        })
+        const base = {
+            emit: () => {},
+            stores: { state: { set: () => {}, getProperty: () => [] } }
+        }
+        node.schedules.push({ id: 's1', name: 'S1', topic: 't1', enabled: true })
+        node.schedules.push({ id: 's2', name: 'S2', topic: 't2', enabled: true })
+        const runner = createTaskRunner({ RED: red, node, base, getPersistence: () => null })
+
+        try {
+            const taskT1True = {
+                scheduleId: 's1',
+                name: 'S1',
+                node_topic: 't1',
+                node_expressionType: 'cron',
+                node_payloadType: 'bool',
+                node_payload: true,
+                isDynamic: true
+            }
+            const taskT1False = { ...taskT1True, node_payload: false }
+            const taskT2True = { ...taskT1True, scheduleId: 's2', name: 'S2', node_topic: 't2' }
+            const taskT1CustomOn = { ...taskT1True, node_payloadType: 'custom', node_payload: 'cp-on' }
+
+            await runner.sendMsg(node, taskT1True, 1000, false, true)
+            await runner.sendMsg(node, taskT1True, 2000, false, true) // blocked duplicate
+            await runner.sendMsg(node, taskT2True, 2500, false, true) // separate topic allowed
+            await runner.sendMsg(node, taskT1False, 3000, false, true) // changed value allowed
+            await runner.sendMsg(node, taskT1False, 4000, false, true) // blocked duplicate
+            await runner.sendMsg(node, taskT1False, 5000, true, false) // manualTrigger bypasses block
+            await runner.sendMsg(node, taskT1CustomOn, 6000, false, true) // object payload allowed
+            await runner.sendMsg(node, taskT1CustomOn, 7000, false, true) // object duplicate blocked
+
+            assert.equal(node.sent.length, 5)
+            assert.deepEqual(
+                node.sent.map(arr => ({ topic: arr[0].topic, payload: arr[0].payload, manual: Boolean(arr[0].manualTrigger) })),
+                [
+                    { topic: 't1', payload: true, manual: false },
+                    { topic: 't2', payload: true, manual: false },
+                    { topic: 't1', payload: false, manual: false },
+                    { topic: 't1', payload: false, manual: true },
+                    { topic: 't1', payload: { state: 'ON' }, manual: false }
+                ]
+            )
+        } finally {
+            if (node.doneStatusTimer) {
+                clearTimeout(node.doneStatusTimer)
+                node.doneStatusTimer = null
+            }
+        }
+    })
+
+    it('schedules solar end task after next start for time-to-solar timespans (#71)', async () => {
+        const red = createMockRED()
+        const node = createMockNode({
+            topics: ['t1'],
+            timeZone: 'UTC',
+            defaultLocation: '52.52, 13.405',
+            defaultLocationType: 'fixed'
+        })
+        const stateMap = new Map()
+        const base = {
+            emit: () => {},
+            stores: {
+                state: {
+                    set (_b, n, _m, key, val) {
+                        stateMap.set(`${n.id}:${key}`, val)
+                    },
+                    getProperty (nodeId, key) {
+                        return stateMap.get(`${nodeId}:${key}`)
+                    }
+                }
+            }
+        }
+        const runner = createTaskRunner({ RED: red, node, base, getPersistence: () => null })
+
+        try {
+            await runner.submitSchedule([
+                {
+                    id: 'time-solar-1',
+                    name: 'TimeToSolar',
+                    topic: 't1',
+                    enabled: true,
+                    scheduleType: 'time',
+                    period: 'daily',
+                    days: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
+                    time: '08:00',
+                    timespan: 'solar',
+                    solarEventEnd: 'sunset',
+                    offsetEnd: 0,
+                    payloadType: 'true_false',
+                    payloadValue: true,
+                    endPayloadValue: false,
+                    isDynamic: true
+                }
+            ])
+            await new Promise(resolve => setImmediate(resolve))
+
+            const sched = node.schedules.find(s => s.id === 'time-solar-1')
+            assert.ok(sched.primaryTask?.nextDate)
+            assert.ok(sched.endTask?.nextDate)
+            assert.equal(sched.endTask.task.node_expressionType, 'solar')
+            assert.equal(sched.endTask.task.node_solarEvents, 'sunset')
+            if (!sched.active) {
+                assert.ok(new Date(sched.endTask.nextDate) > new Date(sched.primaryTask.nextDate))
+            }
+        } finally {
+            node.schedules.forEach(s => {
+                s.primaryTask?.task?.stop()
+                s.endTask?.task?.stop()
+            })
+            if (node.doneStatusTimer) {
+                clearTimeout(node.doneStatusTimer)
+                node.doneStatusTimer = null
+            }
+        }
+    })
 })

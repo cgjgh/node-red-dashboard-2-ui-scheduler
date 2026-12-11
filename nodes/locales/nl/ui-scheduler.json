@@ -68,7 +68,8 @@
       "firstDayOfWeek": "Eerste dag van de week",
       "uiOptionTimespanOptional": "Optioneel",
       "uiOptionTimespanRequired": "Verplicht",
-      "uiOptionTimespanDisabled": "Uitgeschakeld"
+      "uiOptionTimespanDisabled": "Uitgeschakeld",
+      "blockDuplicateMessages": "Blokkeer dubbele berichten totdat de waarde verandert"
     },
     "days": {
       "sunday": "Zondag",

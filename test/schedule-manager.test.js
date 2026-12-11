@@ -16,6 +16,7 @@ const {
     getTask,
     getTasks,
     isScheduleEnabled,
+    removeEndTask,
     scheduleFilterMatch,
     startAllSchedules,
     startSchedule,
@@ -273,5 +274,63 @@ describe('nodes/lib/schedule-manager', () => {
         deleteSchedule(node, 's1')
         assert.equal(node.schedules.length, 0)
         assert.deepEqual(t1.offEvents, ['run', 'ended', 'started', 'stopped'])
+    })
+
+    it('generates task commands for every-X-days (#36) and preserves endTask for time-to-solar (#71)', () => {
+        let seq = 0
+        const mockRED = { util: { generateId: () => `gen-${++seq}` } }
+        const node = {
+            locale: 'en',
+            localeData: DEFAULT_LOCALE_DATA,
+            timeZone: 'UTC',
+            use24HourFormat: true,
+            defaultLocation: '52.52, 13.405',
+            defaultLocationType: 'fixed',
+            schedules: []
+        }
+
+        const every2DaysSchedule = {
+            id: 'ed1',
+            name: 'Every2',
+            topic: 't1',
+            enabled: true,
+            scheduleType: 'time',
+            period: 'daily',
+            dailyInterval: 2,
+            startDate: '2026-06-01',
+            time: '14:15',
+            timespan: false,
+            payloadType: true,
+            payloadValue: true
+        }
+        const edCmd = generateTaskCmd(mockRED, node, every2DaysSchedule)
+        assert.equal(edCmd.expressionType, 'dates')
+        assert.equal(edCmd.selfRenew, true)
+        assert.equal(every2DaysSchedule.description, 'Every 2 days, 14:15')
+
+        const mockEndTask = createMockTask('end-ts')
+        const timeToSolarSchedule = {
+            id: 'ts1',
+            name: 'TimeToSolar',
+            topic: 't1',
+            enabled: true,
+            scheduleType: 'time',
+            period: 'daily',
+            days: ['monday', 'friday'],
+            time: '08:00',
+            timespan: 'solar',
+            solarEventEnd: 'sunset',
+            offsetEnd: 0,
+            payloadType: 'true_false',
+            payloadValue: true,
+            endPayloadValue: false,
+            endTask: { id: 'end-ts', task: mockEndTask }
+        }
+        node.schedules.push(timeToSolarSchedule)
+        const tsCmd = generateTaskCmd(mockRED, node, timeToSolarSchedule)
+        assert.equal(tsCmd.expression, '0 00 08 * * MON,FRI')
+        assert.equal(mockEndTask.stops, 0) // end task was not removed
+        removeEndTask(node, 'ts1')
+        assert.equal(mockEndTask.stops, 1)
     })
 })

@@ -407,6 +407,7 @@ copies or substantial portions of the Software.
                 sendStateInterval: { value: 60 },
                 sendActiveState: { value: true },
                 sendInactiveState: { value: true },
+                blockDuplicateMessages: { value: false },
                 topics: { value: ['Topic 1'] },
                 customPayloads: {
                     value: [{ value: '1', label: 'Custom 1', id: generateUniqueId(), type: 'str' }],
@@ -2504,6 +2505,14 @@ copies or substantial portions of the Software.
             <span data-i18n="ui-scheduler.label.sendInactiveStateText"></span>
             </span>
         </div>
+        </div>
+
+        <div class="form-row ui-scheduler-form-row">
+        <label for="node-input-blockDuplicateMessages">
+            <i class="fa fa-filter"></i>
+            <span data-i18n="ui-scheduler.label.blockDuplicateMessages"></span>
+        </label>
+        <input type="checkbox" id="node-input-blockDuplicateMessages" style="display: inline-block; width: auto; margin: 0px 0px 0px 4px;">
         </div>
 
         <div class="form-row ui-scheduler-form-row">
