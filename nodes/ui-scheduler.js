@@ -1,6 +1,3 @@
-const version = '3.3.7'
-const packageName = '@cgjgh/node-red-dashboard-2-ui-scheduler'
-
 /* eslint-disable no-unused-vars */
 /* eslint-disable no-case-declarations */
 /* eslint-disable no-console */
@@ -20,6 +17,8 @@ const analytics = require('node-debug-analytics')
 const semver = require('semver')
 
 const SunCalc = require('suncalc2')
+
+const { version, name: packageName } = require('../package.json')
 
 SunCalc.addTime(-18, 'nightEnd', 'nightStart')
 SunCalc.addTime(-6, 'civilDawn', 'civilDusk')
@@ -48,7 +47,7 @@ function setLocale (config, settingsLang) {
 }
 
 // globally accesible milliseconds formatter
-let enhancedMs
+let enhancedMs = createMs({ language: 'en' })
 function initializeMs (language) {
     enhancedMs = createMs({ language })
 }

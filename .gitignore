@@ -40,7 +40,6 @@ cypress/fixtures/user-dir/flows.json
 *.sqlite
 .qodo
 cypress/fixtures/user-dir/.config.users.json.backup
-cypress/fixtures/user-dir/.flows.json.backup
 
 # exclude include vitepress dist
 docs/.vitepress/cache

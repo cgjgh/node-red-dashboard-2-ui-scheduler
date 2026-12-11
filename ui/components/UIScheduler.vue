@@ -388,9 +388,9 @@
                                             </v-list-item>
 
                                             <v-list-group>
-                                                <template #activator="{ isOpen, props }">
+                                                <template #activator="{ isOpen, props: activatorProps }">
                                                     <v-list-item
-                                                        v-bind="props"
+                                                        v-bind="activatorProps"
                                                         class="prepend-icon-spacing no-padding-start" lines="two"
                                                         @click="handleNextDatesExpand(isOpen)"
                                                     >

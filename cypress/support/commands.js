@@ -106,7 +106,6 @@ Cypress.Commands.add('deployFixture', (fixture, overrides) => {
                     }
                 })
             }
-            console.log(flows)
             return deployFlow(rev, flows)
         })
 })

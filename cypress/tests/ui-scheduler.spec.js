@@ -15,7 +15,6 @@ describe('UIScheduler Component', () => {
         cy.get('#nrdb2-ui-scheduler-new-schedule-button')
             .should('be.visible')
             .and('not.be.disabled')
-        cy.wait(100)
 
         // Click the button to open the new schedule dialog
         cy.get('#nrdb2-ui-scheduler-new-schedule-button').click()
@@ -36,9 +35,8 @@ describe('UIScheduler Component', () => {
     })
 
     it('should toggle schedule enabled state', () => {
-        cy.wait(100)
         // Add new schedule
-        cy.get('button').contains('Add Schedule').click()
+        cy.get('button').contains('Add Schedule').should('be.visible').click()
 
         cy.get('.v-data-table tbody tr').first().within(() => {
             cy.get('#nrdb2-ui-scheduler-schedule-enable-switch').click()
@@ -47,11 +45,10 @@ describe('UIScheduler Component', () => {
     })
 
     it('should edit an existing schedule', () => {
-        cy.wait(100)
         // Add new schedule
-        cy.get('button').contains('Add Schedule').click()
-        cy.wait(100)
+        cy.get('button').contains('Add Schedule').should('be.visible').click()
 
+        cy.get('.v-data-table tbody tr').should('have.length.at.least', 1)
         cy.get('.v-data-table tbody tr').first().click()
         cy.get('#nrdb2-ui-scheduler-edit-schedule-button').click()
         cy.get('.v-dialog').should('be.visible')
@@ -59,11 +56,10 @@ describe('UIScheduler Component', () => {
     })
 
     it('should delete a schedule', () => {
-        cy.wait(100)
         // Add new schedule
-        cy.get('button').contains('Add Schedule').click()
-        cy.wait(100)
+        cy.get('button').contains('Add Schedule').should('be.visible').click()
 
+        cy.get('.v-data-table tbody tr').should('have.length.at.least', 1)
         cy.get('.v-data-table tbody tr').first().click()
         cy.get('#nrdb2-ui-scheduler-edit-schedule-button').click()
         cy.get('.v-dialog').should('be.visible')
@@ -74,11 +70,10 @@ describe('UIScheduler Component', () => {
     })
 
     it('should export a schedule', () => {
-        cy.wait(100)
         // Add new schedule
-        cy.get('button').contains('Add Schedule').click()
-        cy.wait(100)
+        cy.get('button').contains('Add Schedule').should('be.visible').click()
 
+        cy.get('.v-data-table tbody tr').should('have.length.at.least', 1)
         cy.get('.v-data-table tbody tr').first().click()
         cy.get('#nrdb2-ui-scheduler-edit-schedule-button').click()
         cy.get('.v-dialog').should('be.visible')
@@ -93,7 +88,6 @@ describe('UIScheduler Component', () => {
         cy.get('#nrdb2-ui-scheduler-new-schedule-button')
             .should('be.visible')
             .and('not.be.disabled')
-        cy.wait(100)
 
         // Click the button to open the new schedule dialog
         cy.get('#nrdb2-ui-scheduler-new-schedule-button').click()

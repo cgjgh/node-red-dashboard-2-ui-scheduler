@@ -108,6 +108,16 @@
                 "promise/always-return": "off",
                 "promise/catch-or-return": "off"
             }
+        },
+        {
+            "files": "test/**",
+            "env": {
+                "commonjs": true,
+                "node": true
+            },
+            "rules": {
+                "import/no-unresolved": ["error", { "ignore": ["^node:"] }]
+            }
         }
     ]
 }
