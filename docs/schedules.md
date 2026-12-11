@@ -25,6 +25,9 @@ graph LR
     B -- Inactive during day --> A
 ```
 
+### Full-Day (`00:00–00:00`) Schedules
+Setting both the start and end time to `00:00` creates a continuous 24-hour active period for the selected days.
+
 ---
 
 ## Solar Events

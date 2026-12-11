@@ -146,24 +146,22 @@ Copy from `nodes/locales/en-US/ui-scheduler.json` and translate.
 
 ### Step 3: Register the Language in Node Backend
 
-Edit `nodes/ui-scheduler.js` and add your language code to the `availableLocales` array:
+Edit `nodes/lib/constants.js` and add your language code to the `availableLocales` array:
 
 ```javascript
-// Around line 28
 const availableLocales = ['en', 'de', 'fr', 'it', 'nl', 'es', 'pl', 'cs', 'zh-CN', 'your-lang']
 ```
 
 ---
 
-### Step 4: Update the Vue Component
+### Step 4: Register the Translation in the UI Locale Map
 
-The Dashboard UI component needs to import and register your translation.
+The Dashboard UI component loads translations via `ui/utils/i18n.js`.
 
-Edit `ui/components/UIScheduler.vue`:
+Edit `ui/utils/i18n.js`:
 
-**4a. Add the import statement (around line 1204):**
+**4a. Add the import statement:**
 ```javascript
-// Import translations
 import cs from '../locales/cs.json'
 import de from '../locales/de.json'
 import en from '../locales/en.json'
@@ -176,28 +174,19 @@ import zhCN from '../locales/zh-CN.json'
 import yourLang from '../locales/your-lang.json'  // <-- Add this
 ```
 
-**4b. Add a case to the `localeMessages` switch statement (around line 1567):**
+**4b. Add your locale to `LOCALE_MESSAGES`:**
 ```javascript
-localeMessages () {
-    let baseMessages
-
-    switch (this.locale) {
-    case 'de':
-        baseMessages = de
-        break
-    case 'es':
-        baseMessages = es
-        break
-    // ... other cases ...
-    case 'your-lang':           // <-- Add this case
-        baseMessages = yourLang
-        break
-    case 'en':
-    default:
-        baseMessages = en
-        break
-    }
-    return baseMessages
+const LOCALE_MESSAGES = {
+    cs,
+    de,
+    en,
+    es,
+    fr,
+    it,
+    nl,
+    pl,
+    'zh-CN': zhCN,
+    'your-lang': yourLang  // <-- Add this entry
 }
 ```
 
@@ -251,10 +240,12 @@ If your language is not yet supported, you should also contribute translations t
    npm install
    ```
 
-2. Build the project:
+2. Build the project and verify locale key parity:
    ```bash
    npm run build
+   npm test
    ```
+   *(The test suite automatically checks that every `ui/locales/*.json` and `nodes/locales/*/ui-scheduler.json` file matches the English keys.)*
 
 3. Start Node-RED with your language:
    ```bash
@@ -273,9 +264,9 @@ Before submitting your translation, ensure you have:
 - [ ] Created `ui/locales/{lang-code}.json`
 - [ ] Created `nodes/locales/{lang-code}/ui-scheduler.json`
 - [ ] (Optional) Created `nodes/locales/{lang-code}/ui-scheduler.html`
-- [ ] Added language code to `availableLocales` in `nodes/ui-scheduler.js`
-- [ ] Added import statement in `ui/components/UIScheduler.vue`
-- [ ] Added switch case in `localeMessages` in `ui/components/UIScheduler.vue`
+- [ ] Added language code to `availableLocales` in `nodes/lib/constants.js`
+- [ ] Added import and `LOCALE_MESSAGES` entry in `ui/utils/i18n.js`
+- [ ] Verified locale key parity with `npm test`
 - [ ] (Optional) Contributed to `enhanced-ms` package for time formatting
 
 ---

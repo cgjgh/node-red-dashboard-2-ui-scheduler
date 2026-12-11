@@ -15,7 +15,7 @@ hero:
       link: /getting-started
     - theme: alt
       text: View Configuration
-      link: /configuration
+      link: /Configuration
 
 features:
   - title: 📅 Flexible Scheduling
@@ -28,3 +28,7 @@ features:
     details: Ensure your schedules survive restarts with robust context store support.
     link: /persistence
 ---
+
+::: tip Secure Remote Access for Node-RED & Dashboard 2.0
+Want to access your self-hosted Node-RED flows and Dashboard 2.0 remotely without port forwarding or `settings.js` changes? Try **[NR Connect](https://app.nr-connect.com/)** — a zero-config Cloudflare Tunnel plugin with split Flow Editor security and per-page Dashboard 2.0 access control.
+:::

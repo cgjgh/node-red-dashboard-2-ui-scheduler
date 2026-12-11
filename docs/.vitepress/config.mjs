@@ -8,10 +8,11 @@ export default defineConfig({
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
     nav: [
-      { text: 'Home', link: '/Home' },
-      { text: 'Features', link: '/Features' },
-      { text: 'Installation', link: '/Installation' },
-      { text: 'Usage', link: '/Usage' },
+      { text: 'Home', link: '/' },
+      { text: 'Getting Started', link: '/getting-started' },
+      { text: 'Configuration', link: '/Configuration' },
+      { text: 'Schedules', link: '/schedules' },
+      { text: 'Outputs', link: '/outputs' },
     ],
 
     sidebar: [
@@ -19,7 +20,7 @@ export default defineConfig({
         text: 'Guide',
         items: [
           { text: 'Getting Started', link: '/getting-started' },
-          { text: 'Configuration', link: '/configuration' }
+          { text: 'Configuration', link: '/Configuration' }
         ]
       },
       {

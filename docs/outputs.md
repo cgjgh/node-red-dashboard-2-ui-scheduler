@@ -9,6 +9,7 @@ The structure depends on your schedule configuration (custom payloads can be def
 
 - **msg.payload**: The value you configured (Boolean, String, JSON, Number).
 - **msg.topic**: The topic of the schedule that triggered.
+- **msg.scheduler**: Metadata object containing `triggerTimestamp`, `config` (including `config.name`), and `status` (including `status.active`, `primaryTask`, and `endTask`).
 - **msg.scheduledEvent**: `true` when the message is from a scheduled event (not a command response).
 - **msg.commandResponse**: `true` when the message is a response to a control command.
 
@@ -25,6 +26,7 @@ For **Timespan** schedules, the node can broadcast state periodically. This is g
 - If two schedules for the same topic are both "active", one message with payload `true` is sent.
 - If one is active and one inactive, one message with payload `true` is sent.
 - If both are inactive, one message with payload `false` is sent.
+- Disabling or removing the last active timespan schedule for a topic emits the inactive/end payload (`false` or custom end payload) when **Send Inactive State** is enabled.
 
 ---
 
@@ -159,7 +161,7 @@ You can add schedules programmatically:
                 "period": "daily",
                 "time": "08:00",
                 "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
-                "payloadType": "boolean",
+                "payloadType": true,
                 "payloadValue": true
             }
         ]
