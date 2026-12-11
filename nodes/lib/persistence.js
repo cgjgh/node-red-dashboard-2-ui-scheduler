@@ -7,7 +7,7 @@ const {
     getSchedule,
     updateUISchedules
 } = require('./schedule-manager.js')
-const { validateCustomPayload } = require('./validation.js')
+const { parseCustomPayload, validateCustomPayload } = require('./validation.js')
 
 function contextGet (context, contextKey, storeName) {
     return new Promise(function (resolve, reject) {
@@ -208,6 +208,7 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
             }
 
             const { schedules: stateSchedules, needsUpgrade } = normalizeLegacyState(state)
+            let shouldPersistUpgrade = needsUpgrade
             const schedules = node.schedules || []
             const cmds = []
 
@@ -227,6 +228,21 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
                     schedule.solarDays = schedule.solarDays.map(day =>
                         typeof day === 'string' ? day.toLowerCase() : day
                     )
+                }
+
+                if (schedule.payloadType === 'custom') {
+                    const normalizedStart = parseCustomPayload(node, schedule.payloadValue)
+                    if (normalizedStart !== null && normalizedStart !== schedule.payloadValue) {
+                        schedule.payloadValue = normalizedStart
+                        shouldPersistUpgrade = true
+                    }
+                    if (['duration', 'time', 'solar'].includes(schedule.timespan)) {
+                        const normalizedEnd = parseCustomPayload(node, schedule.endPayloadValue)
+                        if (normalizedEnd !== null && normalizedEnd !== schedule.endPayloadValue) {
+                            schedule.endPayloadValue = normalizedEnd
+                            shouldPersistUpgrade = true
+                        }
+                    }
                 }
 
                 const result = validateCustomPayload(RED, node, schedule)
@@ -277,7 +293,7 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
                 }
             }
 
-            if (needsUpgrade) {
+            if (shouldPersistUpgrade) {
                 requestSerialisation()
             }
 

@@ -80,11 +80,12 @@ function setTimeForTZ (inputDateTime, timezone, timeArray) {
     const inputHour = timeArray[0] || 0
     const inputMinute = timeArray[1] || 0
     const inputSecond = timeArray[2] || 0
+    const tzDate = new TZDate(inputDateTime, timezone)
 
     return new TZDate(
-        inputDateTime.getFullYear(),
-        inputDateTime.getMonth(),
-        inputDateTime.getDate(),
+        tzDate.getFullYear(),
+        tzDate.getMonth(),
+        tzDate.getDate(),
         inputHour,
         inputMinute,
         inputSecond,
@@ -146,11 +147,10 @@ function formatShortDateTimeWithTZ (date, tz, use24HourFormat = true, locale = '
  * @param {Date} [startDate=new Date()] - Reference start date.
  * @returns {Date}
  */
-function getNextWeekday (weekdays, startDate = new Date()) {
-    const start = new Date(startDate)
+function getNextWeekday (weekdays, startDate = new Date(), timezone = null) {
+    const start = timezone ? new TZDate(new Date(startDate), timezone) : new Date(startDate)
     const startIndex = start.getDay()
     let minDays = 7
-    const now = new Date()
 
     if (weekdays === null || !Array.isArray(weekdays) || weekdays.length === 0) {
         weekdays = allDaysOfWeek
@@ -164,11 +164,19 @@ function getNextWeekday (weekdays, startDate = new Date()) {
         }
     })
 
+    if (timezone) {
+        const tempNextDate = new TZDate(start.getFullYear(), start.getMonth(), start.getDate() + minDays, 0, 0, 0, timezone)
+        if (tempNextDate > start) {
+            return tempNextDate
+        }
+        return new Date(start.getTime() + minDays * 24 * 60 * 60 * 1000)
+    }
+
     const nextDate = new Date(start.getTime() + minDays * 24 * 60 * 60 * 1000)
     const tempNextDate = new Date(nextDate)
     tempNextDate.setHours(0, 0, 0, 0)
 
-    if (tempNextDate > now) {
+    if (tempNextDate > start) {
         return tempNextDate
     }
     return new Date(nextDate)
@@ -225,7 +233,7 @@ function getNextTimeOccurrence (node, startDate, timeString) {
     const tz = getCurrentTimezone(node)
     const adjustedDate = setTimeForTZ(date, tz, timeArray)
 
-    if (adjustedDate < new Date(startDate)) {
+    if (adjustedDate <= new Date(startDate)) {
         adjustedDate.setDate(adjustedDate.getDate() + 1)
     }
 

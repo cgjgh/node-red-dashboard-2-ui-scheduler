@@ -4,6 +4,7 @@ const cronosjs = require('cronosjs-extended')
 const { DEFAULT_LOCALE_DATA, PERMITTED_SOLAR_EVENTS } = require('./constants.js')
 const {
     formatShortDateTimeWithTZ,
+    getCurrentTimezone,
     isDateSequence,
     isNumber,
     isObject,
@@ -63,8 +64,8 @@ function applyOptionDefaults (node, option, optionIndex) {
         option.locationType = node.defaultLocationType || 'fixed'
     }
     option.locale = node.locale || 'en'
-    option.timezone = node.timezone || 'UTC'
-    option.timeFormat = node.use24HourFormat || '24'
+    option.timezone = option.timeZone || option.timezone || node.timeZone || node.timezone || getCurrentTimezone(node)
+    option.timeFormat = typeof node.use24HourFormat === 'boolean' ? node.use24HourFormat : true
 }
 
 /**
@@ -265,7 +266,7 @@ function _describeExpression (expression, expressionType, timeZone, offset, sola
 
     if (exOk) {
         const ex = cronosjs.CronosExpression.parse(expression, cronOpts)
-        const next = ex.nextDate()
+        const next = ex.nextDate(now)
         const nowPlus = new Date(now.getTime() + 1000)
         const previous = ex.previousDate(nowPlus, false)
         if (next) {
@@ -601,7 +602,7 @@ function getScheduleStatus (node, schedule, getNextDates = true) {
             ...(schedule.currentStartTime !== null && { currentStartTime: schedule.currentStartTime }),
             count: 0,
             limit: 0,
-            timeZone: node.timeZone || 'UTC',
+            timeZone: getCurrentTimezone(node),
             serverTime: new Date(),
             serverTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
         }
@@ -619,7 +620,7 @@ function getScheduleStatus (node, schedule, getNextDates = true) {
         currentStartTime: null,
         count: 0,
         limit: 0,
-        timeZone: node.timeZone || 'UTC',
+        timeZone: getCurrentTimezone(node),
         serverTime: new Date(),
         serverTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
     }

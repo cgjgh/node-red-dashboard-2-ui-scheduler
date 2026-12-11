@@ -191,6 +191,47 @@ describe('ui/utils/schedule-helpers', () => {
         assert.equal(built.endPayloadValue, 'cp-2')
     })
 
+    it('updates time picker hour in both 24h and 12h modes (#5)', async () => {
+        const { updateTimeHour } = await loadHelpers()
+
+        assert.equal(updateTimeHour('10:00', 11, true), '11:00')
+        assert.equal(updateTimeHour('23:45', 0, true), '00:45')
+        assert.equal(updateTimeHour('', 9, true), '09:00')
+
+        // 12h mode preserves AM/PM
+        assert.equal(updateTimeHour('10:15', 11, false), '11:15')
+        assert.equal(updateTimeHour('10:15', 12, false), '00:15')
+        assert.equal(updateTimeHour('14:30', 3, false), '15:30')
+        assert.equal(updateTimeHour('14:30', 12, false), '12:30')
+    })
+
+    it('matches JSON and legacy-object custom payloads when populating form (#66)', async () => {
+        const { createDefaultFormState, populateFormFromSchedule } = await loadHelpers()
+        const customPayloads = [
+            { id: 'cp-json', label: 'JSON', value: { body: 'ON', device: 'A1' }, type: 'json' },
+            { id: 'cp-end', label: 'End', value: { body: 'OFF', device: 'A1' }, type: 'json' }
+        ]
+        const base = createDefaultFormState({ props: { topics: ['Topic 1'] } })
+
+        const populated = populateFormFromSchedule(base, {
+            id: 's1',
+            name: 'S1',
+            topic: 'Topic 1',
+            scheduleType: 'time',
+            period: 'daily',
+            days: ['monday'],
+            time: '09:00',
+            endTime: '10:00',
+            timespan: 'time',
+            payloadType: 'custom',
+            payloadValue: { id: 'cp-json', label: 'JSON', value: { body: 'ON', device: 'A1' }, type: 'json' },
+            endPayloadValue: { body: 'OFF', device: 'A1' }
+        }, customPayloads)
+
+        assert.deepEqual(populated.customPayloadStart, customPayloads[0])
+        assert.deepEqual(populated.customPayloadEnd, customPayloads[1])
+    })
+
     it('computes progress value and color cleanly', async () => {
         const { calculateProgressColor, calculateProgressValue } = await loadHelpers()
 

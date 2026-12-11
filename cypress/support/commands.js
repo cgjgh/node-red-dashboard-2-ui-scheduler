@@ -47,7 +47,7 @@ function deployFlow (rev, flows) {
             rev,
             flows
         }
-    })
+    }).then(() => new Cypress.Promise((resolve) => setTimeout(resolve, 600)))
 }
 
 Cypress.Commands.add('loadFlows', loadFlows)
@@ -89,6 +89,10 @@ Cypress.Commands.add('deployFixture', (fixture, overrides) => {
             const flows = [...flow, ...helperApi]
             if (overrides) {
                 overrides.forEach((override) => {
+                    if (override.mode === 'append') {
+                        flows.push(override.data)
+                        return
+                    }
                     const index = flows.findIndex((node) => node.id === override.id)
                     if (index >= 0) {
                         const node = flows[index]
@@ -98,9 +102,6 @@ Cypress.Commands.add('deployFixture', (fixture, overrides) => {
                             break
                         case 'replace':
                             flows[index] = override.data
-                            break
-                        case 'append':
-                            flows.push(override.data)
                             break
                         }
                     }
@@ -116,7 +117,24 @@ Cypress.Commands.add('resetContext', () => {
 
 Cypress.Commands.add('checkOutput', (key, value, comparator = 'eq') => {
     const parentKey = key.split('.')[0]
-    cy.request('GET', '/context/flow?key=' + parentKey).its(`body.${key}`).should(comparator, value)
+    const deadline = Date.now() + 5000
+
+    function poll () {
+        return cy.request('GET', '/context/flow?key=' + parentKey).then((res) => {
+            const actual = key.split('.').reduce((acc, part) => (acc ? acc[part] : undefined), res.body)
+            if (comparator === 'eq' && actual !== value && Date.now() < deadline) {
+                return delay(100)
+            }
+            expect(res.body).to.have.nested.property(key)
+            return cy.wrap(actual, { log: false }).should(comparator, value)
+        })
+    }
+
+    function delay (ms) {
+        return new Cypress.Promise((resolve) => setTimeout(resolve, ms)).then(poll)
+    }
+
+    return poll()
 })
 
 Cypress.Commands.add('setGlobalVar', (key, value) => {

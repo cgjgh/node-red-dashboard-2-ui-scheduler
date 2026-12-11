@@ -376,22 +376,27 @@ function createCommandHandler ({ RED, node, config, base, version, packageName, 
                     persistence.requestSerialisation()
                     break
                 case 'remove':
-                case 'delete':
-                    deleteSchedule(node, cmd.name)
+                case 'delete': {
+                    const targetId = getScheduleId(node, cmd.name) || cmd.id || cmd.name
+                    deleteSchedule(node, targetId)
                     taskRunner.updateNextStatus(node, true)
                     updateSchedules(base, node)
+                    taskRunner.sendTopicMsg(node, new Date())
                     persistence.requestSerialisation()
                     break
+                }
                 case 'start':
                     startSchedule(node, getScheduleId(node, cmd.name))
                     taskRunner.updateNextStatus(node, true)
                     updateSchedules(base, node)
+                    taskRunner.sendTopicMsg(node, new Date())
                     persistence.requestSerialisation()
                     break
                 case 'start-':
                     startAllSchedules(node, cmdFilter)
                     taskRunner.updateNextStatus(node, true)
                     updateSchedules(base, node)
+                    taskRunner.sendTopicMsg(node, new Date())
                     persistence.requestSerialisation()
                     break
                 case 'stop':
@@ -399,6 +404,7 @@ function createCommandHandler ({ RED, node, config, base, version, packageName, 
                     stopSchedule(node, getScheduleId(node, cmd.name), cmd.command === 'stop')
                     taskRunner.updateNextStatus(node, true)
                     updateSchedules(base, node)
+                    taskRunner.sendTopicMsg(node, new Date())
                     persistence.requestSerialisation()
                     break
                 case 'stop-':
@@ -407,6 +413,7 @@ function createCommandHandler ({ RED, node, config, base, version, packageName, 
                     stopAllSchedules(node, resetCounter, cmdFilter)
                     taskRunner.updateNextStatus(node, true)
                     updateSchedules(base, node)
+                    taskRunner.sendTopicMsg(node, new Date())
                     persistence.requestSerialisation()
                     break
                 }
@@ -424,8 +431,8 @@ function createCommandHandler ({ RED, node, config, base, version, packageName, 
                                     name: schedule.name,
                                     topic: schedule.topic,
                                     next: nextDate,
-                                    nextLocal: new Date(nextDate).toLocaleString(),
-                                    timeZone: status.serverTimeZone,
+                                    nextLocal: formatShortDateTimeWithTZ(nextDate, node.timeZone, node.use24HourFormat, node.locale),
+                                    timeZone: status.timeZone,
                                     when: primary ? schedule.primaryTask?.nextDescription : schedule.endTask?.nextDescription,
                                     msUntil: new Date(nextDate).valueOf() - new Date().valueOf(),
                                     description: primary ? schedule.primaryTask?.description : schedule.endTask?.description

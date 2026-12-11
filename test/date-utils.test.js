@@ -6,10 +6,12 @@ const {
     generateDateSequence,
     getLastWeekday,
     getMaxDaysInMonth,
+    getNextTimeOccurrence,
     getNextWeekday,
     isCronCompatible,
     isCronLike,
-    parseDateSequence
+    parseDateSequence,
+    setTimeForTZ
 } = require('../nodes/lib/date-utils.js')
 
 describe('nodes/lib/date-utils', () => {
@@ -72,5 +74,23 @@ describe('nodes/lib/date-utils', () => {
         assert.ok(ny.includes('08:00:00'))
         assert.ok(berlin.includes('14:00:00'))
         assert.equal(formatShortDateTimeWithTZ(null, 'UTC'), '')
+    })
+
+    it('advances 00:00->00:00 by a full calendar day across DST and uses target timezone date in setTimeForTZ (#51, #69)', () => {
+        // Australia/Sydney fall-back: Apr 5 2026 00:00 AEDT (+11) -> Apr 6 2026 00:00 AEST (+10) = 25 hours
+        const sydneyStart = new Date('2026-04-04T13:00:00.000Z') // Apr 5 00:00 AEDT
+        const sydneyEnd = getNextTimeOccurrence({ timeZone: 'Australia/Sydney' }, sydneyStart, '00:00')
+        assert.equal(sydneyEnd.getTime() - sydneyStart.getTime(), 25 * 60 * 60 * 1000)
+
+        // America/Chicago spring-forward: Mar 8 2026 00:00 CST (-06) -> Mar 9 2026 00:00 CDT (-05) = 23 hours
+        const chicagoStart = new Date('2026-03-08T06:00:00.000Z') // Mar 8 00:00 CST
+        const chicagoEnd = getNextTimeOccurrence({ timeZone: 'America/Chicago' }, chicagoStart, '00:00')
+        assert.equal(chicagoEnd.getTime() - chicagoStart.getTime(), 23 * 60 * 60 * 1000)
+
+        // 2026-06-15T01:00:00Z is Jun 15 in UTC/Sydney, Jun 14 in America/New_York
+        const tzAdjusted = setTimeForTZ(new Date('2026-06-15T01:00:00.000Z'), 'America/New_York', [12, 0, 0])
+        assert.equal(tzAdjusted.getFullYear(), 2026)
+        assert.equal(tzAdjusted.getMonth(), 5)
+        assert.equal(tzAdjusted.getDate(), 14)
     })
 })

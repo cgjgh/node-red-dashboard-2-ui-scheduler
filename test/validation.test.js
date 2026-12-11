@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const { describe, it } = require('node:test')
 
 const { validateOpt } = require('../nodes/lib/cron-helpers.js')
-const { cleanSchedule, validateSchedule } = require('../nodes/lib/validation.js')
+const { cleanSchedule, parseCustomPayload, validateSchedule } = require('../nodes/lib/validation.js')
 
 const mockRed = {
     _: (key) => key
@@ -160,6 +160,17 @@ describe('nodes/lib/validation', () => {
         }, () => 'id-c')
         assert.equal(cleanedCron.startCronExpression, '0 0 12 * * *')
         assert.equal(cleanedCron.payloadValue, 'cp-on')
+    })
+
+    it('matches JSON custom payloads by deep equality and extracts id from legacy objects (#66)', () => {
+        // Different object reference with identical JSON content
+        assert.equal(parseCustomPayload(mockNode, { state: 'ON' }), 'cp-on')
+        // Legacy corrupted 3.3.7 object containing id
+        assert.equal(parseCustomPayload(mockNode, { id: 'cp-off', label: 'Off', value: { state: 'OFF' }, type: 'json' }), 'cp-off')
+        // Direct id pass-through
+        assert.equal(parseCustomPayload(mockNode, 'cp-on'), 'cp-on')
+        // Unknown payload returns null
+        assert.equal(parseCustomPayload(mockNode, { state: 'UNKNOWN' }), null)
     })
 
     it('enforces payload presence in validateOpt for non-default payloadTypes', () => {

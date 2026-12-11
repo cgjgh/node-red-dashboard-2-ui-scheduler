@@ -250,4 +250,100 @@ describe('nodes/lib/persistence', () => {
             fs.rmSync(tmpDir, { recursive: true, force: true })
         }
     })
+
+    it('auto-heals legacy object custom payloads on deserialise without invalidating (#66)', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-scheduler-custom-heal-'))
+        const node = {
+            id: 'heal-node',
+            storeName: 'local_file_system',
+            closing: false,
+            postponeSerialisation: true,
+            serialisationTimer: null,
+            queuedSerialisationRequest: null,
+            serialisationRequestBusy: null,
+            contextAvailable: false,
+            locale: 'en',
+            timeZone: 'UTC',
+            use24HourFormat: true,
+            customPayloads: [
+                { id: 'cp-start', label: 'Start', value: { cmd: 'ON' }, type: 'json' },
+                { id: 'cp-end', label: 'End', value: { cmd: 'OFF' }, type: 'json' }
+            ],
+            schedules: [],
+            warn: () => {},
+            error: (msg) => { throw new Error(msg) }
+        }
+
+        try {
+            const stateMap = new Map()
+            const base = {
+                emit: () => {},
+                stores: {
+                    state: {
+                        set (_b, n, _m, key, val) {
+                            stateMap.set(`${n.id}:${key}`, val)
+                        },
+                        getProperty (nodeId, key) {
+                            return stateMap.get(`${nodeId}:${key}`)
+                        }
+                    }
+                }
+            }
+            const RED = {
+                log: { debug: () => {} },
+                util: { generateId: () => 'gen-heal' },
+                _: (k) => k
+            }
+            const taskRunner = {
+                updateTask: async () => {},
+                updateNextStatus: () => {},
+                updateNodeNextInfo: () => {}
+            }
+
+            const manager = createPersistenceManager({
+                RED,
+                node,
+                base,
+                persistenceConfig: {
+                    FSAvailable: true,
+                    persistPath: tmpDir,
+                    STORE_NAMES: ['NONE', 'local_file_system']
+                },
+                getTaskRunner: () => taskRunner
+            })
+
+            fs.writeFileSync(manager.getPersistFilePath(), JSON.stringify({
+                version: 2,
+                schedules: [
+                    {
+                        id: 's-heal',
+                        name: 'Healed',
+                        topic: 'Topic 1',
+                        enabled: true,
+                        scheduleType: 'cron',
+                        startCronExpression: '0 0 9 * * *',
+                        timespan: 'duration',
+                        duration: 10,
+                        payloadType: 'custom',
+                        payloadValue: { id: 'cp-start', label: 'Start', value: { cmd: 'ON' }, type: 'json' },
+                        endPayloadValue: { cmd: 'OFF' }
+                    }
+                ]
+            }), 'utf8')
+
+            await manager.deserialise()
+
+            assert.equal(node.schedules[0].invalid, undefined)
+            assert.equal(node.schedules[0].enabled, true)
+            assert.equal(node.schedules[0].payloadValue, 'cp-start')
+            assert.equal(node.schedules[0].endPayloadValue, 'cp-end')
+            assert.ok(node.queuedSerialisationRequest)
+        } finally {
+            if (node.serialisationTimer) {
+                clearTimeout(node.serialisationTimer)
+                node.serialisationTimer = null
+            }
+            fs.rmSync(tmpDir, { recursive: true, force: true })
+        }
+    })
 })

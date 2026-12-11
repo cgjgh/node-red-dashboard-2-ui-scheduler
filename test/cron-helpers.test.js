@@ -19,8 +19,8 @@ describe('nodes/lib/cron-helpers', () => {
             defaultLocation: '51.5 -0.1',
             defaultLocationType: 'fixed',
             locale: 'de',
-            timezone: 'Europe/Berlin',
-            use24HourFormat: true
+            timeZone: 'Europe/Berlin',
+            use24HourFormat: false
         }
 
         const cronOpt = { name: 'c1', type: 'str', payload: 'hello' }
@@ -31,6 +31,7 @@ describe('nodes/lib/cron-helpers', () => {
         assert.equal(cronOpt.payloadType, 'str')
         assert.equal(cronOpt.type, undefined)
         assert.equal(cronOpt.timezone, 'Europe/Berlin')
+        assert.equal(cronOpt.timeFormat, false)
 
         const sunriseOpt = { name: 's1', expressionType: 'sunrise', topic: 'sun' }
         applyOptionDefaults(node, sunriseOpt)
@@ -217,6 +218,10 @@ describe('nodes/lib/cron-helpers', () => {
             assert.equal(disabledStatus.enabled, false)
             assert.equal(disabledStatus.calculatedDuration, null)
             assert.equal(disabledStatus.primaryTask.nextDescription, 'Never')
+
+            const noTzNode = { locale: 'en', use24HourFormat: true, defaultLocationType: 'fixed', localeData: DEFAULT_LOCALE_DATA }
+            const resolvedTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+            assert.equal(getScheduleStatus(noTzNode, schedule, false).timeZone, resolvedTz)
         } finally {
             primaryTask.stop()
             endTask.stop()
