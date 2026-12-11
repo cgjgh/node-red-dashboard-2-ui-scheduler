@@ -72,19 +72,38 @@ describe('package and repository hygiene', () => {
         }
     })
 
-    it('keeps editor assets extracted, debug disabled, and free of legacy CartoDB CDN', () => {
-        const editorFiles = ['cron-builder.js', 'combobox.js', 'editor.css']
+    it('keeps editor assets extracted and free of legacy cron-plus and CartoDB assets', () => {
+        const editorFiles = ['editor.css', 'editor-helpers.js', 'map-picker.js']
         for (const file of editorFiles) {
             const assetPath = path.join(rootDir, 'resources', 'editor', file)
             assert.ok(fs.existsSync(assetPath), `resources/editor/${file} should exist`)
             assert.ok(fs.readFileSync(assetPath, 'utf8').trim().length > 0, `resources/editor/${file} should not be empty`)
         }
 
+        const legacyFiles = ['cron-builder.js', 'combobox.js']
+        for (const legacyFile of legacyFiles) {
+            assert.equal(
+                fs.existsSync(path.join(rootDir, 'resources', 'editor', legacyFile)),
+                false,
+                `legacy resources/editor/${legacyFile} should be removed`
+            )
+            assert.equal(
+                fs.readFileSync(path.join(rootDir, 'nodes', 'ui-scheduler.html'), 'utf8').includes(legacyFile),
+                false,
+                `editor HTML should not reference legacy ${legacyFile}`
+            )
+        }
+
         const html = fs.readFileSync(path.join(rootDir, 'nodes', 'ui-scheduler.html'), 'utf8')
-        assert.ok(html.includes('RED._cron_plus_debug = false'), 'editor debug flag should default to false')
-        assert.equal(html.includes('RED._cron_plus_debug = true'), false, 'editor debug flag must not default to true')
+        assert.equal(html.includes('RED._cron_plus_debug'), false, 'editor should not include legacy RED._cron_plus_debug')
         assert.equal(html.includes('cartocdn.com'), false, 'editor should not reference legacy cartocdn.com CDN')
         assert.equal(html.includes('cartodb.createLayer'), false, 'editor should not call legacy cartodb.createLayer')
+        assert.ok(html.includes('ffElementSizer'), 'editor should prefer $.fn.ffElementSizer')
+        assert.equal(
+            html.includes("$('#node-input-size').elementSizer("),
+            false,
+            'editor should not unconditionally call deprecated $.fn.elementSizer'
+        )
 
         for (const file of editorFiles) {
             assert.ok(

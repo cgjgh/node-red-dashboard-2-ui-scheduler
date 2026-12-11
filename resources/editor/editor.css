@@ -1,171 +1,481 @@
+/* Node-RED ui-scheduler editor styles */
+
+.nr-db-ui-manual-size-row {
+    display: none;
+}
+
+.ui-scheduler-editor {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.ui-scheduler-tabs-row {
+    margin-bottom: 12px;
+    flex-shrink: 0;
+}
+
+.ui-scheduler-tabs-row .red-ui-tabs ul {
+    display: flex;
+    align-items: flex-start;
+}
+
+.ui-scheduler-tabs-row .red-ui-tabs ul li.red-ui-tab {
+    width: auto !important;
+    max-width: none;
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.ui-scheduler-tabs-row .red-ui-tabs ul li.red-ui-tab a.red-ui-tab-label {
+    box-sizing: border-box;
+    padding: 0 10px;
+    width: auto;
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ui-scheduler-tabs-row .red-ui-tabs ul li.red-ui-tab .red-ui-tabs-fade {
+    display: none;
+}
+
+.ui-scheduler-tabs-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.ui-scheduler-tab-panel {
+    display: none;
+}
+
+.ui-scheduler-tab-panel.is-active {
+    display: block;
+}
+
+.ui-scheduler-section {
+    margin: 14px 0 8px 0;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--red-ui-secondary-border-color, #ddd);
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--red-ui-primary-text-color);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ui-scheduler-section:first-child {
+    margin-top: 2px;
+}
+
+.ui-scheduler-editor .ui-scheduler-form-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.ui-scheduler-editor .ui-scheduler-form-row > label {
+    width: 130px;
+    flex-shrink: 0;
+    margin-bottom: 0;
+}
+
+.ui-scheduler-editor .ui-scheduler-form-row > input[type="text"],
+.ui-scheduler-editor .ui-scheduler-form-row > input[type="number"],
+.ui-scheduler-editor .ui-scheduler-form-row > select,
+.ui-scheduler-editor .ui-scheduler-form-row > .red-ui-typedInput-container {
+    flex: 1;
+    min-width: 0;
+    width: auto !important;
+}
+
+.ui-scheduler-editor .ui-scheduler-checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-left: 138px;
+}
+
+.ui-scheduler-editor .ui-scheduler-checkbox-row input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.ui-scheduler-editor .ui-scheduler-checkbox-row label {
+    width: auto;
+    margin: 0;
+    cursor: pointer;
+}
+
+.ui-scheduler-state-box {
+    box-sizing: border-box;
+    border-radius: 4px;
+    padding: 10px 12px 2px 12px;
+    border: 1px solid var(--red-ui-form-input-border-color, #ccc);
+    background-color: var(--red-ui-secondary-background, transparent);
+    margin-bottom: 12px;
+}
+
+.ui-scheduler-state-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    margin-bottom: 10px;
+}
+
+.ui-scheduler-inline-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    width: auto !important;
+    cursor: pointer;
+}
+
+.ui-scheduler-inline-checkbox input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+
+.ui-scheduler-interval-row {
+    transition: opacity 0.15s ease;
+}
+
+.ui-scheduler-interval-row.is-disabled {
+    opacity: 0.55;
+}
+
+.ui-scheduler-editor .ui-scheduler-interval-row input[type="number"] {
+    flex: 0 0 90px;
+    width: 90px !important;
+}
+
+.ui-scheduler-list-block {
+    margin-bottom: 16px;
+}
+
+.ui-scheduler-list-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.ui-scheduler-topic-label {
+    flex: 0 0 58px;
+    font-size: 12px;
+    color: var(--red-ui-secondary-text-color, #666);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ui-scheduler-list-row .red-ui-typedInput-container {
+    flex: 1 1 0;
+    min-width: 110px;
+    width: auto !important;
+}
+
+.ui-scheduler-topic-pin {
+    flex: 0 0 auto;
+    min-width: 36px;
+    text-align: right;
+    font-family: monospace;
+    font-size: 12px;
+    color: var(--red-ui-secondary-text-color, #666);
+    white-space: nowrap;
+}
+
+.ui-scheduler-custom-payload-label {
+    flex: 1 1 0;
+    min-width: 90px;
+    margin: 0 !important;
+}
+
+.ui-scheduler-option-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(95px, 1fr));
+    gap: 8px 12px;
+    margin: 8px 0 6px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--red-ui-form-input-border-color, #ccc);
+    border-radius: 4px;
+    background-color: var(--red-ui-secondary-background, transparent);
+}
+
+.ui-scheduler-option-grid.is-error {
+    border-color: var(--red-ui-text-color-error, #d6615f);
+}
+
+.ui-scheduler-option-grid.is-disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.ui-scheduler-inline-error {
+    display: none;
+    color: var(--red-ui-text-color-error, #d6615f);
+    font-size: 12px;
+    margin: 4px 0 8px 0;
+    font-weight: 500;
+}
+
+.ui-scheduler-inline-error.is-visible {
+    display: block;
+}
+
+.ui-scheduler-inline-hint {
+    margin: -6px 0 10px 138px;
+    font-size: 12px;
+    color: var(--red-ui-secondary-text-color, #777);
+}
+
+.ui-scheduler-inline-hint.is-muted {
+    opacity: 0.75;
+}
+
+.red-ui-tabs ul li.ui-scheduler-tab-error a.red-ui-tab-label {
+    color: var(--red-ui-text-color-error, #d6615f) !important;
+}
+
+.red-ui-tabs ul li.ui-scheduler-tab-error a.red-ui-tab-label::after {
+    content: " •";
+    font-weight: bold;
+}
+
+/* Map picker dialog & Leaflet theme compatibility */
+.ui-scheduler-map-dialog-content {
+    padding: 0;
+    overflow: hidden !important;
+}
+
+.ui-scheduler-map-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background-color: var(--red-ui-primary-background);
+    color: var(--red-ui-primary-text-color);
+}
+
+.ui-scheduler-map-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--red-ui-secondary-border-color, #ccc);
+    background-color: var(--red-ui-secondary-background);
+    flex-shrink: 0;
+}
+
+.ui-scheduler-map-search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.ui-scheduler-map-search-input-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+#ui-scheduler-map-search-input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.ui-scheduler-map-locate-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.ui-scheduler-map-search-results {
+    display: none;
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    right: 0;
+    z-index: 1200;
+    list-style: none;
+    margin: 0;
+    padding: 4px 0;
+    max-height: 220px;
+    overflow-y: auto;
+    background-color: var(--red-ui-primary-background);
+    border: 1px solid var(--red-ui-form-input-border-color, #ccc);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.ui-scheduler-map-search-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    padding: 7px 10px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--red-ui-primary-text-color);
+    cursor: pointer;
+}
+
+.ui-scheduler-map-search-item:hover,
+.ui-scheduler-map-search-item:focus {
+    background-color: var(--red-ui-list-item-background-hover, rgba(128, 128, 128, 0.16));
+    outline: none;
+}
+
+.ui-scheduler-map-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+#ui-scheduler-map {
+    height: 100%;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+}
+
 #ui-scheduler-map .leaflet-popup-content-wrapper,
 #ui-scheduler-map .leaflet-popup-tip {
     background-color: var(--red-ui-primary-background);
     color: var(--red-ui-primary-text-color);
 }
+
 #ui-scheduler-map .leaflet-control-zoom-in,
 #ui-scheduler-map .leaflet-control-zoom-out {
     background-color: var(--red-ui-primary-background);
     color: var(--red-ui-primary-text-color);
 }
 
-.cron-select-period {
-    padding: 5px 5px 0px 5px;
+.ui-scheduler-map-pin-wrapper {
+    background: transparent;
+    border: none;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
 }
 
-.cron-input {
-    padding: 5px 5px 0px 5px;
+.ui-scheduler-map-pin-body {
+    fill: #d93829;
+    stroke: #ffffff;
+    stroke-width: 1.5;
 }
 
-.cron-select-period select,
-.cron-input select,
-.cron-input input[type=radio],
-.cron-input input[type=checkbox] {
-    margin-left: 5px;
-    margin-right: 5px;
+.ui-scheduler-map-pin-core {
+    fill: #ffffff;
 }
 
-table.ui-scheduler-table {
-    border: solid 1px var(--red-ui-secondary-background);
-    border-collapse: collapse;
-    border-spacing: 0;
+.ui-scheduler-map-not-loaded,
+.ui-scheduler-map-loading {
+    display: none;
+    padding: 12px 16px;
 }
-table.ui-scheduler-table th {
-    background-color: var(--red-ui-primary-background);
-    border: solid 1px var(--red-ui-secondary-background);
-    color: var(--red-ui-primary-text-color);
-    text-align: left;
+
+.ui-scheduler-map-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--red-ui-secondary-border-color, #ccc);
+    background-color: var(--red-ui-secondary-background);
+    flex-shrink: 0;
 }
-table.ui-scheduler-table > tr > td {
+
+.ui-scheduler-map-coords-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#ui-scheduler-map-coords-input {
+    width: 210px;
     font-family: monospace;
-    font-size: 10pt;
-    border: solid 1px var(--red-ui-secondary-background);
-    color: var(--red-ui-primary-text-color);
-    background: var(--red-ui-tertiary-background);
-}
-.ui-scheduler-form-row > label {
-    width: 120px !important;
-}
-.ui-scheduler-advanced-options-form-row {
-    width: 500px !important;
-}
-.ui-scheduler-expression-tip {
-    background: var(--red-ui-primary-background);
-    color: var(--red-ui-primary-text-color);
-    width: 100%;
-    max-width: 500px;
-    max-height: 300px;
-    overflow: auto;
-    font-size: 10px;
-}
-.ui-scheduler-form-tip {
-    background: var(--red-ui-primary-background);
-    color: var(--red-ui-primary-text-color);
-    padding: 6px 6px;
-    vertical-align: middle;
     font-size: 12px;
-    line-height: 20px;
-    box-sizing: border-box;
-    overflow: auto;
-    word-break: keep-all;
-}
-.ui-scheduler-form-tip > div {
-    white-space: pre-wrap;
-}
-span .ui-scheduler-form-tip {
-    border-radius: 2px;
-    border: 1px solid var(--red-ui-secondary-background);
-    border-radius: 4px;
-    display: inline-block;
-}
-.ui-scheduler-form-tip-spacer {
-    display: inline-block;
-    width: 100px
-}
-.ui-scheduler-expression {
-    font-family: monospace;
-    padding-left: 5px;
-    padding-right: 5px;
-    text-align: left;
-    height: 30px;
-    vertical-align: middle;
-    border-bottom: 1px solid var(--red-ui-primary-text-color)
-}
-#ui-scheduler-map {
-    height: 100%;
-    padding: 0;
     margin: 0;
 }
-.ui-scheduler-hide-per-location {
-    display: none !important;
-    visibility: hidden;
+
+.ui-scheduler-map-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-left: auto;
 }
-.ui-scheduler-hide-location {
-    display: none !important;
-    visibility: hidden;
+
+.ui-scheduler-map-solar-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
 }
-.ui-scheduler-fullscreen-element {
-    padding: 15px;
-    z-index: 99999;
-    background-color: var(--red-ui-form-background);
+
+.ui-scheduler-solar-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    background-color: var(--red-ui-primary-background);
+    border: 1px solid var(--red-ui-form-input-border-color, #ccc);
+    color: var(--red-ui-primary-text-color);
 }
-.ui-scheduler-expanded-element {
-    position: fixed;
-    z-index: 99999;
-    top: 0px;
-    left: 0px;
-    bottom: 0px;
-    right: 0px;
-    visibility: visible;
-    height: unset !important;
-    width: unset !important;
-    padding: 15px;
-    margin: 0px;
-    background-color: var(--red-ui-form-background);
+
+.ui-scheduler-map-status {
+    font-size: 12px;
+    color: var(--red-ui-secondary-text-color, #666);
 }
-.ui-scheduler-vanish-element {
-    display: none !important;
-    visibility: hidden !important;
+
+.ui-scheduler-map-status.is-error {
+    color: var(--red-ui-text-color-error, #d6615f);
+    font-weight: 500;
 }
-.ui-scheduler-map-dialog-content {
-    padding: 0px 0px 0px 0px;
-}
-.ui-scheduler-map-not-loaded {
-    padding: 2px 10px 2px 10px;
-}
-.ui-scheduler-map-loading {
-    padding: 2px 10px 2px 10px;
-}
+
 .ui-scheduler-coordinates {
     font-family: monospace;
     background: var(--red-ui-primary-text-color);
     color: var(--red-ui-primary-background);
-    padding-left: 5px;
-    padding-right: 5px;
+    padding: 0 5px;
     border: 1px solid var(--red-ui-secondary-background);
 }
-.ui-scheduler-link-button {
-    background: none!important;
-    border: none!important;
-    padding: 0!important;
-    cursor: pointer!important;
-    color: var(--red-ui-primary-text-color);
-}
+
+/* Help documentation styles */
 .ui-scheduler-solar-events-table {
     font-size: smaller;
-    padding: 0px !important;
-    margin: 0px !important;
+    padding: 0 !important;
+    margin: 0 !important;
     width: 100%;
     overflow-wrap: break-word;
     border: 1px solid;
 }
+
 .ui-scheduler-solar-events-table tr td {
     border: 1px dotted;
 }
+
 .ui-scheduler-solar-events-table tr th {
     text-align: left;
     border: 1px dotted;
 }
+
 pre.ui-scheduler-code {
     white-space: pre;
     font-size: 9px;
@@ -175,49 +485,11 @@ pre.ui-scheduler-code {
     padding: 1rem;
     border-radius: 4px;
 }
-.nr-db-ui-manual-size-row {
-    display: none;
-}
-.ui-scheduler-advanced-options {
-    border: 1px solid var(--red-ui-form-input-border-color);
-    border-radius: 4px;
-    margin: 10px 0;
-}
-.ui-scheduler-options-header {
-    background-color: var(--red-ui-secondary-background);
-    padding: 8px 15px;
-    cursor: pointer;
-}
-.ui-scheduler-expand-button {
-    background: none;
-    border: none;
+
+.ui-scheduler-link-button {
+    background: none !important;
+    border: none !important;
+    padding: 0 !important;
+    cursor: pointer !important;
     color: var(--red-ui-primary-text-color);
-    font-size: 14px;
-}
-.ui-scheduler-expand-button i {
-    transition: transform 0.2s;
-    margin-right: 8px;
-}
-.ui-scheduler-options-content {
-    padding: 15px;
-    background-color: var(--red-ui-primary-background);
-}
-.checkbox-group {
-    display: grid;
-    grid-template-columns: 1fr; /* Ensures a single column layout */
-    gap: 10px;
-    margin-top: 8px;
-}
-.checkbox-group label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-/* Apply a red border to elements with error classes */
-.input-error-type,
-.input-error-period {
-    border: 1px solid red;
-}
-.advanced-error {
-    color: red;
 }
