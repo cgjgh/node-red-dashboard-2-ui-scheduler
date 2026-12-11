@@ -112,6 +112,32 @@ export function getMaxDaysInMonth (monthName) {
     return month === 2 ? 29 : new Date(2024, month, 0).getDate()
 }
 
+export function updateTimeHour (currentTime, hour, use24HourFormat = true) {
+    let existingHour = 0
+    let existingMinute = 0
+    if (typeof currentTime === 'string' && /^\d{1,2}:\d{2}$/.test(currentTime)) {
+        const [h, m] = currentTime.split(':').map(Number)
+        existingHour = h
+        existingMinute = m
+    }
+
+    const numericHour = Number(hour)
+    if (!Number.isFinite(numericHour)) {
+        return `${String(existingHour).padStart(2, '0')}:${String(existingMinute).padStart(2, '0')}`
+    }
+
+    let newHour
+    if (use24HourFormat) {
+        newHour = ((numericHour % 24) + 24) % 24
+    } else {
+        const isPm = existingHour >= 12
+        const normalized12 = ((numericHour % 12) + 12) % 12
+        newHour = normalized12 + (isPm ? 12 : 0)
+    }
+
+    return `${String(newHour).padStart(2, '0')}:${String(existingMinute).padStart(2, '0')}`
+}
+
 export function formatTime (time, use24HourFormat) {
     if (!time) return ''
     const [hours, minutes] = time.split(':')
@@ -286,6 +312,25 @@ export function createDefaultFormState ({ props = {}, schedules = [], selectedTo
     }
 }
 
+function matchCustomPayload (customPayloads, rawValue) {
+    if (!Array.isArray(customPayloads) || rawValue === undefined || rawValue === null) {
+        return null
+    }
+    return customPayloads.find(p => {
+        if (p.id === rawValue) return true
+        if (typeof rawValue === 'object' && p.id === rawValue.id) return true
+        if (p.value === rawValue) return true
+        if (p.value && typeof p.value === 'object' && typeof rawValue === 'object') {
+            try {
+                return JSON.stringify(p.value) === JSON.stringify(rawValue)
+            } catch (e) {
+                return false
+            }
+        }
+        return false
+    }) || null
+}
+
 export function populateFormFromSchedule (baseForm, item, customPayloads = []) {
     const form = { ...baseForm }
     if (!item || typeof item !== 'object') {
@@ -338,12 +383,10 @@ export function populateFormFromSchedule (baseForm, item, customPayloads = []) {
 
     if (item.payloadType === 'custom' && Array.isArray(customPayloads)) {
         if (item.payloadValue !== undefined) {
-            const payload = customPayloads.find(p => p.id === item.payloadValue || p.value === item.payloadValue)
-            form.customPayloadStart = payload || null
+            form.customPayloadStart = matchCustomPayload(customPayloads, item.payloadValue)
         }
         if (item.endPayloadValue !== undefined) {
-            const payload = customPayloads.find(p => p.id === item.endPayloadValue || p.value === item.endPayloadValue)
-            form.customPayloadEnd = payload || null
+            form.customPayloadEnd = matchCustomPayload(customPayloads, item.endPayloadValue)
         }
     }
 

@@ -166,12 +166,66 @@ describe('nodes/lib/command-handler', () => {
             const dyn = node.schedules.find(s => s.name === 'DynJob')
             assert.equal(dyn.primaryTask.task.isRunning, false)
 
-            await evts.onInput({ topic: 'remove-all-dynamic', payload: {} })
+            await evts.onInput({ topic: 'remove', payload: 'DynJob' })
             assert.equal(node.schedules.length, 1)
             assert.equal(node.schedules[0].name, 'StaticJob')
 
             await evts.onInput({ topic: 'clear', payload: {} })
             assert.equal(node.schedules.length, 0)
+        } finally {
+            await closeNode(node)
+        }
+    })
+
+    it('formats next command with node timeZone and use24HourFormat (#62) and emits inactive state when only timespan schedule is disabled (#73)', async () => {
+        const { createNode } = createHarness()
+        const { node, evts } = createNode({
+            topics: ['t1'],
+            timeZone: 'Australia/Sydney',
+            use24HourFormat: true,
+            locale: 'en',
+            sendActiveState: true,
+            sendInactiveState: true
+        })
+
+        try {
+            await evts.onInput({
+                payload: {
+                    command: 'add',
+                    schedule: {
+                        name: 'AllDay',
+                        topic: 't1',
+                        enabled: true,
+                        scheduleType: 'time',
+                        period: 'daily',
+                        days: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
+                        time: '17:28',
+                        endTime: '17:28',
+                        timespan: 'time',
+                        payloadType: 'true_false',
+                        payloadValue: true,
+                        endPayloadValue: false
+                    }
+                }
+            })
+            await new Promise(resolve => setTimeout(resolve, 20))
+            const addedId = node.schedules[0].id
+
+            node.sent = []
+            await evts.onInput({ topic: 'next', payload: {} })
+            const nextPayload = node.sent.at(-1)[0].payload
+            assert.equal(nextPayload.timeZone, 'Australia/Sydney')
+            assert.ok(nextPayload.nextLocal.includes('17:28:00'), `expected 24h time in ${nextPayload.nextLocal}`)
+
+            node.sent = []
+            await evts.beforeSend({
+                action: 'setEnabled',
+                payload: { id: addedId, enabled: false }
+            })
+            await new Promise(resolve => setImmediate(resolve))
+            assert.ok(node.sent.length >= 1)
+            assert.equal(node.sent.at(-1)[0].topic, 't1')
+            assert.equal(node.sent.at(-1)[0].payload, false)
         } finally {
             await closeNode(node)
         }

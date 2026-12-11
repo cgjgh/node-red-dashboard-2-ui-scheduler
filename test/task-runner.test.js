@@ -5,10 +5,11 @@ const { DEFAULT_LOCALE_DATA } = require('../nodes/lib/constants.js')
 const { createTaskRunner, evaluateNodeProperty } = require('../nodes/lib/task-runner.js')
 
 function createMockRED (evalOverride) {
+    let idSeq = 0
     return {
         _: (key) => key,
         util: {
-            generateId: () => 'gen-id',
+            generateId: () => `gen-id-${++idSeq}`,
             evaluateNodeProperty: evalOverride || ((val, _type, _node, _msg, cb) => cb(null, val)),
             setMessageProperty: (msg, prop, val) => {
                 const parts = String(prop).split('.')
@@ -79,7 +80,20 @@ describe('nodes/lib/task-runner', () => {
         const schedule = { id: 's1', name: 'Job', topic: 't1', enabled: false, scheduleType: 'cron', startCronExpression: '0 * * * * *' }
         node.schedules.push(schedule)
 
-        const base = { emit: () => {}, stores: { state: { set: () => {} } } }
+        const stateMap = new Map()
+        const base = {
+            emit: () => {},
+            stores: {
+                state: {
+                    set (_b, n, _m, key, val) {
+                        stateMap.set(`${n.id}:${key}`, val)
+                    },
+                    getProperty (nodeId, key) {
+                        return stateMap.get(`${nodeId}:${key}`)
+                    }
+                }
+            }
+        }
         const runner = createTaskRunner({ RED: red, node, base, getPersistence: () => null })
 
         try {
@@ -171,7 +185,20 @@ describe('nodes/lib/task-runner', () => {
             ]
         })
 
-        const base = { emit: () => {}, stores: { state: { set: () => {} } } }
+        const stateMap = new Map()
+        const base = {
+            emit: () => {},
+            stores: {
+                state: {
+                    set (_b, n, _m, key, val) {
+                        stateMap.set(`${n.id}:${key}`, val)
+                    },
+                    getProperty (nodeId, key) {
+                        return stateMap.get(`${nodeId}:${key}`)
+                    }
+                }
+            }
+        }
         const runner = createTaskRunner({ RED: red, node, base, getPersistence: () => null })
 
         runner.sendTopicMsg(node, 12345)
@@ -188,10 +215,259 @@ describe('nodes/lib/task-runner', () => {
         assert.equal(node.sent[0][0].topic, 't2')
     })
 
+    it('keeps disabled cron, solar, and date schedules disabled during refreshTasks (#48)', async () => {
+        const red = createMockRED()
+        const node = createMockNode({
+            defaultLocation: '51.5074, -0.1278',
+            defaultLocationType: 'fixed',
+            topics: ['t1']
+        })
+        const stateMap = new Map()
+        const base = {
+            emit: () => {},
+            stores: {
+                state: {
+                    set (_b, n, _m, key, val) {
+                        stateMap.set(`${n.id}:${key}`, val)
+                    },
+                    getProperty (nodeId, key) {
+                        return stateMap.get(`${nodeId}:${key}`)
+                    }
+                }
+            }
+        }
+        const runner = createTaskRunner({ RED: red, node, base, getPersistence: () => null })
+
+        try {
+            const disabledCron = {
+                id: 's-cron-off',
+                name: 'DisabledCron',
+                topic: 't1',
+                enabled: false,
+                scheduleType: 'cron',
+                startCronExpression: '0 0 9 * * *',
+                timespan: false,
+                payloadType: true,
+                payloadValue: true,
+                isDynamic: true
+            }
+            const enabledCron = {
+                id: 's-cron-on',
+                name: 'EnabledCron',
+                topic: 't1',
+                enabled: true,
+                scheduleType: 'cron',
+                startCronExpression: '0 0 10 * * *',
+                timespan: false,
+                payloadType: true,
+                payloadValue: true,
+                isDynamic: true
+            }
+            const disabledSolar = {
+                id: 's-solar-off',
+                name: 'DisabledSolar',
+                topic: 't1',
+                enabled: false,
+                scheduleType: 'solar',
+                solarEvent: 'sunrise',
+                offset: 0,
+                timespan: false,
+                payloadType: true,
+                payloadValue: true,
+                isDynamic: true
+            }
+
+            await runner.submitSchedule([disabledCron, enabledCron, disabledSolar])
+            assert.equal(node.schedules.find(s => s.id === 's-cron-off').enabled, false)
+            assert.equal(node.schedules.find(s => s.id === 's-solar-off').enabled, false)
+            assert.equal(node.schedules.find(s => s.id === 's-cron-on').enabled, true)
+
+            await runner.refreshTasks(node)
+
+            const afterDisabledCron = node.schedules.find(s => s.id === 's-cron-off')
+            const afterDisabledSolar = node.schedules.find(s => s.id === 's-solar-off')
+            const afterEnabledCron = node.schedules.find(s => s.id === 's-cron-on')
+            assert.equal(afterDisabledCron.enabled, false)
+            assert.equal(afterDisabledCron.primaryTask.task.isRunning, false)
+            assert.equal(afterDisabledSolar.enabled, false)
+            assert.equal(afterDisabledSolar.primaryTask.task.isRunning, false)
+            assert.equal(afterEnabledCron.enabled, true)
+            assert.equal(afterEnabledCron.primaryTask.task.isRunning, true)
+        } finally {
+            node.schedules.forEach(s => {
+                s.primaryTask?.task?.stop()
+                s.endTask?.task?.stop()
+            })
+            if (node.doneStatusTimer) {
+                clearTimeout(node.doneStatusTimer)
+                node.doneStatusTimer = null
+            }
+        }
+    })
+
+    it('dispatches inactive/end payload for disabled timespan schedules (#73, #63, #60, #34)', async () => {
+        const red = createMockRED()
+        const node = createMockNode({
+            topics: ['t1'],
+            sendActiveState: true,
+            sendInactiveState: true,
+            schedules: [
+                {
+                    id: 's-disabled-stopped-task',
+                    name: 'StoppedPlan',
+                    topic: 't1',
+                    enabled: false,
+                    timespan: 'time',
+                    active: false,
+                    payloadType: 'true_false',
+                    payloadValue: true,
+                    endPayloadValue: false,
+                    endTask: {
+                        task: {
+                            id: 'e-stopped',
+                            scheduleId: 's-disabled-stopped-task',
+                            node_topic: 't1',
+                            node_expressionType: 'dates',
+                            node_payloadType: 'bool',
+                            node_payload: false,
+                            isRunning: false,
+                            isDynamic: true
+                        }
+                    }
+                }
+            ]
+        })
+
+        const stateMap = new Map()
+        const base = {
+            emit: () => {},
+            stores: {
+                state: {
+                    set (_b, n, _m, key, val) {
+                        stateMap.set(`${n.id}:${key}`, val)
+                    },
+                    getProperty (nodeId, key) {
+                        return stateMap.get(`${nodeId}:${key}`)
+                    }
+                }
+            }
+        }
+        const runner = createTaskRunner({ RED: red, node, base, getPersistence: () => null })
+
+        runner.sendTopicMsg(node, 12345)
+        await new Promise(resolve => setImmediate(resolve))
+        assert.equal(node.sent.length, 1)
+        assert.equal(node.sent[0][0].topic, 't1')
+        assert.equal(node.sent[0][0].payload, false)
+        assert.equal(node.sent[0][0].intervalTrigger, true)
+
+        // Also works for a timespan schedule created/loaded disabled without an endTask object
+        node.sent = []
+        node.schedules = [
+            {
+                id: 's-disabled-no-task',
+                name: 'NeverStarted',
+                topic: 't1',
+                enabled: false,
+                scheduleType: 'time',
+                timespan: 'time',
+                active: false,
+                payloadType: 'custom',
+                payloadValue: 'cp-1',
+                endPayloadValue: 'cp-1',
+                isDynamic: true
+            }
+        ]
+        runner.sendTopicMsg(node, 12345)
+        await new Promise(resolve => setImmediate(resolve))
+        assert.equal(node.sent.length, 1)
+        assert.deepEqual(node.sent[0][0].payload, { cmd: 'CUSTOM' })
+
+        // Respects sendInactiveState = false
+        node.sent = []
+        node.sendInactiveState = false
+        runner.sendTopicMsg(node, 12345)
+        await new Promise(resolve => setImmediate(resolve))
+        assert.equal(node.sent.length, 0)
+    })
+
+    it('treats 00:00-00:00 daily schedule as active full-day period (#51)', async () => {
+        const red = createMockRED()
+        const node = createMockNode({
+            topics: ['t1'],
+            timeZone: 'UTC'
+        })
+        const stateMap = new Map()
+        const base = {
+            emit: () => {},
+            stores: {
+                state: {
+                    set (_b, n, _m, key, val) {
+                        stateMap.set(`${n.id}:${key}`, val)
+                    },
+                    getProperty (nodeId, key) {
+                        return stateMap.get(`${nodeId}:${key}`)
+                    }
+                }
+            }
+        }
+        const runner = createTaskRunner({ RED: red, node, base, getPersistence: () => null })
+
+        try {
+            await runner.submitSchedule([
+                {
+                    id: 'full-day',
+                    name: 'FullDay',
+                    topic: 't1',
+                    enabled: true,
+                    scheduleType: 'time',
+                    period: 'daily',
+                    days: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
+                    time: '00:00',
+                    endTime: '00:00',
+                    timespan: 'time',
+                    payloadType: 'true_false',
+                    payloadValue: true,
+                    endPayloadValue: false,
+                    isDynamic: true
+                }
+            ])
+            await new Promise(resolve => setImmediate(resolve))
+
+            const sched = node.schedules.find(s => s.id === 'full-day')
+            assert.equal(sched.active, true)
+            assert.ok(sched.endTask?.nextDate)
+            const diffMs = new Date(sched.endTask.nextDate).getTime() - new Date(sched.primaryTask.lastDate).getTime()
+            assert.equal(diffMs, 24 * 60 * 60 * 1000)
+        } finally {
+            node.schedules.forEach(s => {
+                s.primaryTask?.task?.stop()
+                s.endTask?.task?.stop()
+            })
+            if (node.doneStatusTimer) {
+                clearTimeout(node.doneStatusTimer)
+                node.doneStatusTimer = null
+            }
+        }
+    })
+
     it('updates node status cleanly for empty, stopped, upcoming, and done states', () => {
         const red = createMockRED()
         const node = createMockNode()
-        const base = { emit: () => {}, stores: { state: { set: () => {} } } }
+        const stateMap = new Map()
+        const base = {
+            emit: () => {},
+            stores: {
+                state: {
+                    set (_b, n, _m, key, val) {
+                        stateMap.set(`${n.id}:${key}`, val)
+                    },
+                    getProperty (nodeId, key) {
+                        return stateMap.get(`${nodeId}:${key}`)
+                    }
+                }
+            }
+        }
         const runner = createTaskRunner({ RED: red, node, base, getPersistence: () => null })
 
         try {

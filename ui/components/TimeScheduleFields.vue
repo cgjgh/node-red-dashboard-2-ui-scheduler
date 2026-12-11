@@ -208,6 +208,7 @@
                             :model-value="form.time"
                             :format="uiProps.use24HourFormat ? '24hr' : 'ampm'"
                             :ampm-in-title="!uiProps.use24HourFormat"
+                            @update:hour="onTimeHourUpdate('time', $event)"
                             @update:model-value="updateField('time', $event)"
                         />
                     </v-dialog>
@@ -250,9 +251,9 @@
                         <v-time-picker
                             v-if="modalEndTime"
                             :model-value="form.endTime"
-                            :min="form.time"
                             :format="uiProps.use24HourFormat ? '24hr' : 'ampm'"
                             :ampm-in-title="!uiProps.use24HourFormat"
+                            @update:hour="onTimeHourUpdate('endTime', $event)"
                             @update:model-value="updateField('endTime', $event)"
                         />
                     </v-dialog>
@@ -300,7 +301,7 @@
 </template>
 
 <script>
-import { formatTime, generateNumberArray, getChipColor } from '../utils/schedule-helpers.mjs'
+import { formatTime, generateNumberArray, getChipColor, updateTimeHour } from '../utils/schedule-helpers.mjs'
 
 export default {
     name: 'TimeScheduleFields',
@@ -358,6 +359,10 @@ export default {
     methods: {
         updateField (field, value) {
             this.$emit('update-field', field, value)
+        },
+        onTimeHourUpdate (field, hour) {
+            const updated = updateTimeHour(this.form[field], hour, Boolean(this.uiProps.use24HourFormat))
+            this.updateField(field, updated)
         },
         onTimespanUpdate (value) {
             this.$emit('update-field', 'timespan', value)

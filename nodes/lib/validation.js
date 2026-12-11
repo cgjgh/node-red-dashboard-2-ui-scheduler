@@ -33,16 +33,33 @@ const getCustomPayload = (node, payloadId) => {
     return found ? found.value : null
 }
 
+const isEqualPayloadValue = (a, b) => {
+    if (a === b) return true
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+        try {
+            return JSON.stringify(a) === JSON.stringify(b)
+        } catch (e) {
+            return false
+        }
+    }
+    return false
+}
+
 const getCustomPayloadId = (node, payloadValue) => {
     if (!Array.isArray(node.customPayloads)) return null
-    const found = node.customPayloads.find(({ value }) => value === payloadValue)
+    const found = node.customPayloads.find(({ value }) => isEqualPayloadValue(value, payloadValue))
     return found ? found.id : null
 }
 
-const parseCustomPayload = (node, payload) =>
-    customPayloadExists(node, payload)
-        ? payload
-        : getCustomPayloadId(node, payload) || null
+const parseCustomPayload = (node, payload) => {
+    if (customPayloadExists(node, payload)) {
+        return payload
+    }
+    if (payload && typeof payload === 'object' && typeof payload.id === 'string' && customPayloadExists(node, payload.id)) {
+        return payload.id
+    }
+    return getCustomPayloadId(node, payload) || null
+}
 
 function isValidTimeFormat (timeStr) {
     const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/

@@ -1,3 +1,4 @@
+const { TZDate } = require('@date-fns/tz')
 const coordParser = require('coord-parser')
 const SunCalc = require('suncalc2')
 
@@ -90,12 +91,21 @@ function getSolarTimes (lat, lng, elevation, solarEvents, startDate = null, offs
     }
 
     function getSolarEvents (scanStartDate, solarEventsPast, solarEventsFuture) {
-        let scanDate = new Date(scanStartDate.toDateString())
-        scanDate.setDate(scanDate.getDate() + 1)
+        const utcNoon = new Date(Date.UTC(
+            scanStartDate.getUTCFullYear(),
+            scanStartDate.getUTCMonth(),
+            scanStartDate.getUTCDate(),
+            12,
+            0,
+            0,
+            0
+        ))
+        let scanDate = new Date(utcNoon.getTime())
+        scanDate.setUTCDate(scanDate.getUTCDate() + 2)
         let loopMonitor = 0
         const result = []
 
-        while (loopMonitor < 3 && solarEventsPast.length) {
+        while (loopMonitor < 5 && solarEventsPast.length) {
             loopMonitor++
             const timesIteration1 = SunCalc.getTimes(scanDate, lat, lng)
 
@@ -110,13 +120,13 @@ function getSolarTimes (lat, lng, elevation, solarEvents, startDate = null, offs
                     index--
                 }
             }
-            scanDate.setDate(scanDate.getDate() - 1)
+            scanDate.setUTCDate(scanDate.getUTCDate() - 1)
         }
 
-        scanDate = new Date(scanStartDate.toDateString())
-        scanDate.setDate(scanDate.getDate() - 1)
+        scanDate = new Date(utcNoon.getTime())
+        scanDate.setUTCDate(scanDate.getUTCDate() - 2)
         loopMonitor = 0
-        while (loopMonitor < 183 && solarEventsFuture.length) {
+        while (loopMonitor < 185 && solarEventsFuture.length) {
             loopMonitor++
             const timesIteration2 = SunCalc.getTimes(scanDate, lat, lng)
             for (let index = 0; index < solarEventsFuture.length; index++) {
@@ -130,7 +140,7 @@ function getSolarTimes (lat, lng, elevation, solarEvents, startDate = null, offs
                     index--
                 }
             }
-            scanDate.setDate(scanDate.getDate() + 1)
+            scanDate.setUTCDate(scanDate.getUTCDate() + 1)
         }
 
         return result.sort((a, b) => {
@@ -165,7 +175,7 @@ function getSolarTimes (lat, lng, elevation, solarEvents, startDate = null, offs
         }
 
         if (daysOfWeek && daysOfWeek.length > 0) {
-            startDate = getNextWeekday(daysOfWeek, startDate)
+            startDate = getNextWeekday(daysOfWeek, startDate, timezone)
         }
         if (!getNextWeek) {
             initialStartDate = startDate
@@ -265,7 +275,16 @@ function getSolarTimes (lat, lng, elevation, solarEvents, startDate = null, offs
         const wantedFutureEvents = []
         for (let index = 0; index < futureEvents.length; index++) {
             const fe = futureEvents[index]
-            const eventDay = fe.timeOffset.getUTCDay()
+            let eventDay
+            if (timezone) {
+                try {
+                    eventDay = new TZDate(fe.timeOffset, timezone).getDay()
+                } catch (e) {
+                    eventDay = fe.timeOffset.getUTCDay()
+                }
+            } else {
+                eventDay = fe.timeOffset.getUTCDay()
+            }
             const eventDayName = allDaysOfWeek[eventDay]
 
             if (solarEventsArr.includes(fe.event) && (!daysOfWeek || daysOfWeek.includes(eventDayName))) {

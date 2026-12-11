@@ -796,22 +796,63 @@ export default {
                 payload: { id: this.form.scheduleId }
             })
         },
+        showCopiedAlert () {
+            this.copiedAlert = true
+            if (this.copiedAlertTimeout) {
+                clearTimeout(this.copiedAlertTimeout)
+            }
+            this.copiedAlertTimeout = setTimeout(() => {
+                this.copiedAlertTimeout = null
+                this.copiedAlert = false
+            }, 3000)
+        },
         copyExport () {
-            navigator.clipboard
-                .writeText(this.exportedScheduleJSON)
-                .then(() => {
-                    this.copiedAlert = true
-                    if (this.copiedAlertTimeout) {
-                        clearTimeout(this.copiedAlertTimeout)
-                    }
-                    this.copiedAlertTimeout = setTimeout(() => {
-                        this.copiedAlertTimeout = null
-                        this.copiedAlert = false
-                    }, 3000)
-                })
-                .catch((err) => {
-                    console.error('Failed to copy:', err)
-                })
+            const text = this.exportedScheduleJSON
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard
+                    .writeText(text)
+                    .then(() => {
+                        this.showCopiedAlert()
+                    })
+                    .catch((err) => {
+                        console.error('Failed to copy:', err)
+                        this.snackbar = {
+                            show: true,
+                            color: 'error',
+                            message: err?.message || 'Failed to copy to clipboard'
+                        }
+                    })
+                return
+            }
+
+            let textarea = null
+            try {
+                textarea = document.createElement('textarea')
+                textarea.value = text
+                textarea.setAttribute('readonly', '')
+                textarea.style.position = 'fixed'
+                textarea.style.opacity = '0'
+                textarea.style.pointerEvents = 'none'
+                document.body.appendChild(textarea)
+                textarea.select()
+                const copied = document.execCommand('copy')
+                if (copied) {
+                    this.showCopiedAlert()
+                } else {
+                    throw new Error('Clipboard copy is not supported in this browser context')
+                }
+            } catch (err) {
+                console.error('Failed to copy:', err)
+                this.snackbar = {
+                    show: true,
+                    color: 'error',
+                    message: err?.message || 'Failed to copy to clipboard'
+                }
+            } finally {
+                if (textarea && textarea.parentNode) {
+                    textarea.parentNode.removeChild(textarea)
+                }
+            }
         },
         closeExportDialog () {
             this.showExportDialog = false

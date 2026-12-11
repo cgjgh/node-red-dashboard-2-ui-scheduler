@@ -50,7 +50,7 @@
         </v-col>
         <v-col v-if="form.payloadType === 'custom'" cols="12" class="d-flex justify-center mt-3">
             <v-select
-                :model-value="form.customPayloadStart"
+                :model-value="form.customPayloadStart?.id ?? form.customPayloadStart"
                 :items="customPayloads"
                 :item-title="payloadTitle"
                 item-value="id"
@@ -74,7 +74,7 @@
         </v-col>
         <v-col v-if="form.payloadType === 'custom' && isTimespan" cols="12" class="d-flex justify-center">
             <v-select
-                :model-value="form.customPayloadEnd"
+                :model-value="form.customPayloadEnd?.id ?? form.customPayloadEnd"
                 :items="customPayloads"
                 :item-title="payloadTitle"
                 item-value="id"

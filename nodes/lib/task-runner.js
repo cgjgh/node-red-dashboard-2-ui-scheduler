@@ -183,20 +183,36 @@ function createTaskRunner ({ RED, node, base, getPersistence }) {
         const topicTasks = {}
 
         schedules.forEach((schedule) => {
-            if (schedule && (schedule.timespan !== false)) {
-                const isActive = schedule.active
+            if (schedule && !schedule.invalid && (schedule.timespan !== false)) {
+                const isActive = Boolean(schedule.active) && schedule.enabled !== false
                 let task = null
 
                 if (topics.includes(schedule.topic) || topics.length === 0) {
                     if (isActive && (!topicTasks[schedule.topic] || !topicTasks[schedule.topic].active)) {
                         task = schedule.primaryTask?.task
                         if (task && task.isRunning) {
-                            topicTasks[schedule.topic] = { task, active: true }
+                            topicTasks[schedule.topic] = { task, active: true, running: true }
                         }
-                    } else if (!isActive && !topicTasks[schedule.topic]) {
-                        task = schedule.endTask?.task
-                        if (task && task.isRunning) {
-                            topicTasks[schedule.topic] = { task, active: false }
+                    } else if (!isActive) {
+                        let candidateTask = schedule.endTask?.task || null
+                        const isRunningEndTask = Boolean(candidateTask && candidateTask.isRunning)
+
+                        if (!candidateTask) {
+                            const { payload: endPayload, payloadType: endPayloadType } = getPayloadAndType(schedule, 'endPayloadValue', false)
+                            candidateTask = {
+                                scheduleId: schedule.id,
+                                name: schedule.name,
+                                node_topic: schedule.topic,
+                                node_expressionType: schedule.scheduleType === 'solar' ? 'solar' : 'dates',
+                                node_payload: endPayload,
+                                node_payloadType: endPayloadType,
+                                isDynamic: schedule.isDynamic !== false,
+                                isRunning: false
+                            }
+                        }
+
+                        if (!topicTasks[schedule.topic] || (!topicTasks[schedule.topic].active && !topicTasks[schedule.topic].running && isRunningEndTask)) {
+                            topicTasks[schedule.topic] = { task: candidateTask, active: false, running: isRunningEndTask }
                         }
                     }
                 }
@@ -589,7 +605,7 @@ function createTaskRunner ({ RED, node, base, getPersistence }) {
                                 const nextEndTimeOccurrence = getNextTimeOccurrence(targetNode, schedule?.primaryTask?.lastDate, schedule.solarEventTimespanTime || schedule.endTime)
                                 if (now < nextEndTimeOccurrence) {
                                     nextEndDate = nextEndTimeOccurrence
-                                    if (schedule.primaryTask.nextDate > nextEndDate) {
+                                    if (schedule.primaryTask.nextDate >= nextEndDate) {
                                         schedule.active = true
                                         schedule.currentStartTime = schedule?.primaryTask?.lastDate
                                     } else {
@@ -720,25 +736,30 @@ function createTaskRunner ({ RED, node, base, getPersistence }) {
                 if (!tasks || !tasks.length) { return null }
 
                 const tasksToRefresh = tasks.filter(function (task) {
-                    return task._sequence || (isScheduleEnabled(targetNode, task.scheduleId) && task._expression && !isTaskFinished(task))
+                    return Boolean(isScheduleEnabled(targetNode, task.scheduleId)) && !isTaskFinished(task) && Boolean(task._sequence || task._expression)
                 })
                 if (!tasksToRefresh || !tasksToRefresh.length) {
                     return null
                 }
-                for (let index = 0; index < tasks.length; index++) {
-                    const task = tasks[index]
+                for (let index = 0; index < tasksToRefresh.length; index++) {
+                    const task = tasksToRefresh[index]
+                    if (!isScheduleEnabled(targetNode, task.scheduleId)) {
+                        continue
+                    }
                     if (task.node_expressionType === 'cron') {
                         task.stop()
                         task.start()
                     } else {
+                        const schedule = getScheduleById(targetNode, task.scheduleId)
+                        if (!schedule || !schedule.enabled) {
+                            continue
+                        }
                         let cmd = null
                         if (task?.selfRenew) {
-                            const schedule = getScheduleById(targetNode, task.scheduleId)
-                            if (schedule) {
-                                cmd = generateTaskCmd(RED, targetNode, schedule)
-                            }
+                            cmd = generateTaskCmd(RED, targetNode, schedule)
                         }
-                        await updateTask(targetNode, cmd || task.node_opt, null)
+                        const taskOpt = cmd || { ...task.node_opt, dontStartTheTask: !schedule.enabled }
+                        await updateTask(targetNode, taskOpt, null)
                     }
                 }
             } catch (e) {

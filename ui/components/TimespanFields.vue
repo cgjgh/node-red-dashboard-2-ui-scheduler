@@ -78,6 +78,7 @@
                             :model-value="form.solarEventTimespanTime"
                             :format="uiProps.use24HourFormat ? '24hr' : 'ampm'"
                             :ampm-in-title="!uiProps.use24HourFormat"
+                            @update:hour="onTimeHourUpdate($event)"
                             @update:model-value="updateField('solarEventTimespanTime', $event)"
                         />
                     </v-dialog>
@@ -133,7 +134,7 @@
 </template>
 
 <script>
-import { formatTime } from '../utils/schedule-helpers.mjs'
+import { formatTime, updateTimeHour } from '../utils/schedule-helpers.mjs'
 
 export default {
     name: 'TimespanFields',
@@ -181,6 +182,10 @@ export default {
     methods: {
         updateField (field, value) {
             this.$emit('update-field', field, value)
+        },
+        onTimeHourUpdate (hour) {
+            const updated = updateTimeHour(this.form.solarEventTimespanTime, hour, Boolean(this.uiProps.use24HourFormat))
+            this.updateField('solarEventTimespanTime', updated)
         }
     }
 }
