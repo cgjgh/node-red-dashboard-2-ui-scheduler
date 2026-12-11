@@ -7,6 +7,9 @@ A single trigger at a specific time.
 - **Example**: Turn on the lights at 18:00.
 - **Output**: Sends a payload exactly at the configured time.
 
+### Every X Days (Daily Interval)
+For **Daily** schedules, set **Interval (days)** (`1–31` in the UI, `1–365` via message commands) to trigger every *N* days from an optional **Start Date** (`YYYY-MM-DD`). Intervals greater than `1` preserve wall-clock time across DST transitions and support all timespan modes (`None`, `End Time`, and `Solar`).
+
 ## Timespan (Duration)
 A period with a defined **Start** and **End** time.
 - **Example**: "Active" from 09:00 to 17:00.
@@ -52,6 +55,11 @@ Trigger events based on the sun's position. Requires **Latitude** and **Longitud
 Apply +/- offsets to any solar event:
 - **Example**: "Sunset + 30 mins" (30 minutes *after* sunset).
 - **Example**: "Sunrise - 1 hour" (1 hour *before* sunrise).
+
+### Mixed Time ↔ Solar Timespans
+You can mix clock times and solar events in both directions:
+- **Time → Solar**: Under a **Time** schedule (`Daily`, `Weekly`, `Monthly`, or `Yearly`), choose **Timespan: Solar** to start at a fixed clock time and end at a solar event (with optional offset).
+- **Solar → Time**: Under a **Solar** schedule, choose **Timespan: Time** to pair a solar event with a fixed clock time (as either the start or end event).
 
 ---
 

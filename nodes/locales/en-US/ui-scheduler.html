@@ -107,8 +107,8 @@ This document provides a comprehensive guide to configuring the settings for the
    - **🏷️ Name**: Enter a unique name for the schedule.
    - **📂 Topic**: Select a topic from the dropdown. Topics are defined in **Node Settings**
    - **⏲️ Type**: Choose between Time, Solar, or Cron scheduling.
-   - **🔄 Period**: For time-based schedules, select the recurrence period.
-   - **🕒 Time/Date**: Set the start time and, if applicable, the end time or duration.
+   - **🔄 Period**: For time-based schedules, select the recurrence period (including **Every X Days** via `Interval (days)` + `Start Date` under `Day`).
+   - **🕒 Time/Date**: Set the start time and, if applicable, the end time, solar end event (`Time → Solar`), or duration.
    - **📦 Payload**: Choose the payload type and define custom payloads if needed.
 3. **💾 Save the Schedule**: Click "Save" to add the schedule.
 
@@ -229,6 +229,11 @@ This will set the language used in the UI Scheduler node on the Node-Red server.
   - If both schedules are `inactive`, only one message will be sent with payload `false`.
 - **Input Type**: Number (Interval), Checkbox (Active/Inactive State) (number, boolean)
 
+#### 🚫 Block Duplicate Messages
+- **Field**: `Block duplicate messages until value changes`
+- **Description**: Suppresses consecutive identical output payloads per topic until the value changes. Manual triggers (`trigger` command) always emit regardless of this setting.
+- **Input Type**: Checkbox (boolean)
+
 ### 💾 Storage Settings
 
 #### 🗄️ Store Name
@@ -280,6 +285,10 @@ Most of the commands can be provided in the topic with the name of schedule in t
 - pause
 - stop
 - start
+- set-topics
+- add-topics
+- remove-topics
+- list-topics
 
 This includes the `-all`, `-all-dynamic`, `-all-static`, `-topic`, `-active`,  `-active-dynamic`,  `-active-static`, `-inactive`, `-inactive-dynamic` and `-inactive-static` command topics (e.g. export-all, stop-all-dynamic, start-all-static, remove-inactive-dynamic). See [commands](#ui-scheduler-commands-info) below for details.
 
@@ -427,6 +436,29 @@ payload: {
   ```json
   msg: {
     "topic": "remove-inactive-dynamic"
+  }
+  ```
+- Dynamically replacing or updating the scheduler's topic list
+  ```json
+  msg: {
+    "topic": "set-topics",
+    "payload": ["Kitchen", "Garden"]
+  }
+  ```
+  ```json
+  msg: {
+    "topic": "add-topics",
+    "payload": "Office"
+  }
+  ```
+  ```json
+  msg: {
+    "payload": { "command": "remove-topics", "topics": ["Office"] }
+  }
+  ```
+  ```json
+  msg: {
+    "topic": "list-topics"
   }
   ```
 

@@ -69,6 +69,9 @@ Configure periodic state updates for timespan schedules:
 
 This is useful for ensuring new dashboard clients receive the current state immediately.
 
+### Block Duplicate Messages
+When enabled (`blockDuplicateMessages`), consecutive identical output payloads on the same topic are suppressed until the value changes. Manual triggers (`trigger` command) always emit regardless of this setting.
+
 ---
 
 ## Storage Settings
