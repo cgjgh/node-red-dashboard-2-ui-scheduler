@@ -300,9 +300,9 @@ describe('UIScheduler Component', () => {
         cy.get('[data-cy="new-schedule-btn"]').click()
         cy.get('[data-cy="schedule-dialog"]').should('be.visible')
 
-        cy.get('[data-cy="schedule-dialog"]').contains('.v-select', 'Select Days').within(() => {
-            cy.get('.v-chip').first().should('contain.text', 'Monday')
-            cy.get('.v-chip').last().should('contain.text', 'Sunday')
+        cy.get('[data-cy="day-of-week-picker"]').within(() => {
+            cy.get('[data-cy="day-pill"]').first().should('have.attr', 'data-day', 'monday')
+            cy.get('[data-cy="day-pill"]').last().should('have.attr', 'data-day', 'sunday')
         })
     })
 
@@ -369,6 +369,8 @@ describe('UIScheduler Component', () => {
 
     it('should block duplicate messages until value changes (#49)', () => {
         cy.resetContext()
+        cy.setGlobalVar('rbeCount', 0)
+        cy.setGlobalVar('rbeLast', null)
         cy.deployFixture('dashboard-scheduler', [
             {
                 id: '33ac17d273a52d97',
@@ -552,5 +554,164 @@ describe('UIScheduler Component', () => {
         cy.contains('[data-cy="schedule-row"]', 'Every 2 Days').click()
         cy.get('[data-cy="edit-schedule-btn"]').click()
         cy.get('[data-cy="daily-interval-select"]').should('contain.text', '2')
+    })
+
+    it('should open new schedule dialog from empty state CTA', () => {
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+        cy.get('[data-cy="empty-create-schedule-btn"]').should('be.visible').click()
+        cy.get('[data-cy="schedule-dialog"]').should('be.visible')
+        cy.get('[data-cy="schedule-dialog-title"]').contains('New Schedule')
+    })
+
+    it('should support 1-click quick edit and render details card with status, 7-day pills, and refresh', () => {
+        cy.get('[data-cy="empty-create-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Quick Edit Test')
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Quick Edit Test').within(() => {
+            cy.get('[data-cy="quick-edit-schedule-btn"]').should('be.visible').click()
+        })
+        cy.get('[data-cy="schedule-dialog"]').should('be.visible')
+        cy.get('[data-cy="schedule-dialog-title"]').contains('Edit Schedule')
+        cy.get('[data-cy="cancel-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Quick Edit Test').click()
+        cy.get('[data-cy="schedule-details-card"]').should('be.visible')
+        cy.get('[data-cy="details-status-chip"]').should('be.visible')
+        cy.get('[data-cy="details-day-pill"]').should('have.length', 7)
+        cy.get('[data-cy="refresh-status-btn"]').should('be.visible').click()
+    })
+
+    it('should support interactive DayOfWeekPicker presets and inline Solar days', () => {
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: '33ac17d273a52d97',
+                mode: 'merge',
+                data: {
+                    defaultLocation: '52.52,13.405',
+                    defaultLocationType: 'fixed'
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Preset Days')
+
+        cy.get('[data-cy="day-preset-weekdays"]').click()
+        cy.get('[data-cy="day-pill"][data-day="monday"]').should('have.attr', 'aria-pressed', 'true')
+        cy.get('[data-cy="day-pill"][data-day="sunday"]').should('have.attr', 'aria-pressed', 'false')
+
+        cy.get('[data-cy="day-preset-weekends"]').click()
+        cy.get('[data-cy="day-pill"][data-day="saturday"]').should('have.attr', 'aria-pressed', 'true')
+        cy.get('[data-cy="day-pill"][data-day="monday"]').should('have.attr', 'aria-pressed', 'false')
+
+        cy.get('[data-cy="day-pill"][data-day="monday"]').click()
+        cy.get('[data-cy="day-pill"][data-day="monday"]').should('have.attr', 'aria-pressed', 'true')
+
+        cy.get('[data-cy="schedule-type-solar"]').click()
+        cy.get('[data-cy="day-of-week-picker"]').should('be.visible')
+        cy.get('[data-cy="day-preset-weekdays"]').click()
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Preset Days').within(() => {
+            cy.get('[data-cy="quick-edit-schedule-btn"]').click()
+        })
+        cy.get('[data-cy="day-pill"][data-day="monday"]').should('have.attr', 'aria-pressed', 'true')
+        cy.get('[data-cy="day-pill"][data-day="sunday"]').should('have.attr', 'aria-pressed', 'false')
+    })
+
+    it('should update solar offset via NumberStepperField presets and steppers', () => {
+        cy.deployFixture('dashboard-scheduler', [
+            {
+                id: '33ac17d273a52d97',
+                mode: 'merge',
+                data: {
+                    defaultLocation: '52.52,13.405',
+                    defaultLocationType: 'fixed'
+                }
+            }
+        ])
+        cy.intercept('POST', '/dashboard/socket.io/*').as('socketIoPost')
+        cy.visit('/dashboard/page1')
+        cy.wait('@socketIoPost')
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Solar Offset')
+        cy.get('[data-cy="schedule-type-solar"]').click()
+
+        cy.get('[data-cy="solar-offset-input"]').within(() => {
+            cy.get('[data-cy="stepper-preset"][data-preset="15"]').click()
+            cy.get('[data-cy="stepper-input"] input').should('have.value', '15')
+            cy.get('[data-cy="stepper-increment"]').click()
+            cy.get('[data-cy="stepper-input"] input').should('have.value', '20')
+            cy.get('[data-cy="stepper-decrement"]').click()
+            cy.get('[data-cy="stepper-input"] input').should('have.value', '15')
+        })
+
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Solar Offset').within(() => {
+            cy.get('[data-cy="quick-edit-schedule-btn"]').click()
+        })
+        cy.get('[data-cy="solar-offset-input"] input').should('have.value', '15')
+    })
+
+    it('should display live summary preview and inline duplicate-name validation', () => {
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Morning Light')
+        cy.get('[data-cy="save-schedule-btn"]').click()
+        cy.contains('[data-cy="schedule-row"]', 'Morning Light').should('exist')
+
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="form-summary-preview"]').should('be.visible')
+        cy.get('[data-cy="day-preset-weekends"]').click()
+        cy.get('[data-cy="form-summary-preview"]').should('contain.text', 'Sun, Sat')
+
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}morning light')
+        cy.get('[data-cy="schedule-name-input"]').should('contain.text', 'Schedule Name must be unique.')
+        cy.get('[data-cy="save-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-dialog"]').should('be.visible')
+    })
+
+    it('should show schedule name in delete dialog and inline JSON error in import dialog', () => {
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="import-schedule-btn"]').click()
+        cy.get('[data-cy="import-schedule-textarea"] textarea').first().invoke('val', '{invalid json').trigger('input')
+        cy.get('[data-cy="import-dialog"]').should('contain.text', 'Invalid JSON format.')
+        cy.get('[data-cy="confirm-import-btn"]').should('be.disabled')
+        cy.get('[data-cy="cancel-import-btn"]').click()
+
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Delete Target')
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.contains('[data-cy="schedule-row"]', 'Delete Target').within(() => {
+            cy.get('[data-cy="quick-edit-schedule-btn"]').click()
+        })
+        cy.get('[data-cy="delete-schedule-btn"]').click()
+        cy.get('[data-cy="delete-schedule-name"]').should('be.visible').and('contain.text', 'Delete Target')
+        cy.get('[data-cy="confirm-delete-btn"]').click()
+        cy.get('[data-cy="no-schedules"]').should('be.visible')
+    })
+
+    it('should keep schedule name, description, and output visible on narrow/compact viewports', () => {
+        cy.get('[data-cy="new-schedule-btn"]').click()
+        cy.get('[data-cy="schedule-name-input"] input').type('{selectall}{del}Compact Row')
+        cy.get('[data-cy="save-schedule-btn"]').click()
+
+        cy.viewport(375, 700)
+        cy.contains('[data-cy="schedule-row"]', 'Compact Row').within(() => {
+            cy.get('[data-cy="compact-topic-chip"]').should('be.visible')
+            cy.get('[data-cy="schedule-row-description"]').should('be.visible')
+            cy.get('[data-cy="schedule-row-output"]').should('be.visible')
+            cy.get('[data-cy="schedule-row-enable-switch"]').should('be.visible')
+        })
+
+        cy.contains('[data-cy="schedule-row"]', 'Compact Row').click()
+        cy.get('[data-cy="schedule-details-card"]').should('be.visible')
     })
 })

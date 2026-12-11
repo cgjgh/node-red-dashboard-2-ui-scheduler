@@ -185,5 +185,22 @@
     "cronCharCommaDesc": "Čárka umožňuje definovat konkrétní, nenavazující časové body v cron plánu. Použití `15,45` v poli minuty spustí úlohu v 15. a 45. minutě.",
     "intervalDays": "Interval (dny)",
     "startDate": "Datum zahájení",
-    "everyXDays": "Každých {count} dní"
+    "everyXDays": "Každých {count} dní",
+    "all": "Vše",
+    "allDays": "Každý den",
+    "weekdays": "Pracovní dny",
+    "weekends": "Víkendy",
+    "active": "Aktivní",
+    "idle": "Nečinný",
+    "invalid": "Neplatný",
+    "clearFilter": "Zobrazit vše",
+    "createSchedule": "Vytvořit plán",
+    "toggleAllSchedules": "Přepnout všechny plány",
+    "refreshStatus": "Obnovit stav",
+    "scheduleSaved": "Plán uložen.",
+    "scheduleDeleted": "Plán smazán.",
+    "scheduleImported": "Plán importován do formuláře.",
+    "invalidJson": "Neplatný formát JSON.",
+    "summary": "Souhrn",
+    "endsIn": "Končí za {time}"
 }

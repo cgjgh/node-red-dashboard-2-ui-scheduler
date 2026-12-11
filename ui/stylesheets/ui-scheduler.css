@@ -1,29 +1,60 @@
 .nrdb2-ui-scheduler.main {
-  min-width: 100%;
-  /* Allows content to shrink */
-  max-width: fit-content;
-  /* Limits container width to parent width */
-  overflow: auto;
-  /* Adds scrollbar if content overflows */
-  display: inline-block;
-  /* Ensure content is scrollable if it overflows */
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.nrdb2-ui-scheduler.nrdb2-scheduler-auto-height {
+  height: fit-content;
+}
+
+.nrdb2-ui-scheduler.nrdb2-scheduler-fixed-height {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.nrdb2-ui-scheduler.nrdb2-scheduler-card {
+  border-color: rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 /* even rows color */
 .nrdb2-ui-scheduler .v-data-table tbody tr:nth-of-type(even) {
-  background-color: rgba(0, 0, 0, 0.03);
+  background-color: rgba(var(--v-theme-on-surface), 0.025);
 }
 
-/* end column  */
+.nrdb2-ui-scheduler .highlighted-row {
+  background-color: rgba(var(--v-theme-primary), 0.08) !important;
+}
+
+.nrdb2-ui-scheduler .schedule-row-clickable {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.nrdb2-ui-scheduler .schedule-row-clickable:hover {
+  background-color: rgba(var(--v-theme-on-surface), 0.05) !important;
+}
+
+.nrdb2-ui-scheduler .schedule-row-disabled .schedule-row-dimmable {
+  opacity: 0.55;
+}
+
+/* end column */
 .nrdb2-ui-scheduler .v-data-table__td.v-data-table-column--align-center {
   margin-right: 0 !important;
   padding-right: 0 !important;
 }
 
-/* start column  */
+/* start column */
 .nrdb2-ui-scheduler .v-data-table__td.v-data-table-column--align-start {
   margin-right: 0 !important;
   padding-right: 0 !important;
+}
+
+.nrdb2-ui-scheduler .v-toolbar__content {
+  overflow: visible;
 }
 
 .nrdb2-ui-scheduler .truncate-text {
@@ -33,7 +64,7 @@
 }
 
 .nrdb2-ui-scheduler .bordered-card {
-  border: 1px solid var(--v-theme-group-outline);
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .nrdb2-ui-scheduler .border-none {
@@ -41,11 +72,17 @@
 }
 
 .nrdb2-ui-scheduler .text-green {
-  color: green;
+  color: #43a047;
 }
 
 .nrdb2-ui-scheduler .text-red {
-  color: red;
+  color: #e53935;
+}
+
+.nrdb2-ui-scheduler .nrdb2-summary-banner {
+  background-color: rgba(var(--v-theme-primary), 0.10);
+  border: 1px solid rgba(var(--v-theme-primary), 0.25);
+  color: rgb(var(--v-theme-on-surface));
 }
 
 .nrdb2-ui-scheduler .centered-input .v-field__input {
@@ -65,6 +102,11 @@
   padding-inline-start: 0px !important;
 }
 
+.nrdb2-ui-scheduler .mono-input input,
+.nrdb2-ui-scheduler .mono-input textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 .nrdb2-ui-scheduler .scheduler-button .v-btn--density-compact {
   --widget-row-height: 32px !important;
   max-height: 32px !important;
@@ -78,4 +120,60 @@
 .nrdb2-ui-scheduler .scheduler-button .v-btn--density-default {
   --widget-row-height: 48px !important;
   max-height: 48px !important;
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle {
+  overflow-x: hidden;
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle .v-btn {
+  min-width: 0;
+  padding-inline: 8px;
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle .v-btn__prepend {
+  margin-inline: 0 4px;
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle .v-btn__content {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle--grid {
+  display: grid !important;
+  height: auto !important;
+  overflow: hidden;
+  border: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle--grid .v-btn {
+  min-width: 0;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle--cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle--cols-2 .v-btn:nth-child(odd) {
+  border-inline-end: thin solid rgba(var(--v-border-color), var(--v-border-opacity)) !important;
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle--cols-2 .v-btn:nth-child(n + 3) {
+  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity)) !important;
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle--cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle--cols-3 .v-btn:not(:nth-child(3n)) {
+  border-inline-end: thin solid rgba(var(--v-border-color), var(--v-border-opacity)) !important;
+}
+
+.nrdb2-ui-scheduler .scheduler-toggle--cols-3 .v-btn:nth-child(n + 4) {
+  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity)) !important;
 }

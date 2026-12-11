@@ -185,5 +185,22 @@
     "cronCharCommaDesc": "De komma maakt het mogelijk specifieke, niet-opeenvolgende tijdstippen in het cron-schema te definiëren. Met `15,45` in het minuutveld draait de taak op minuut 15 en 45 van elk uur.",
     "intervalDays": "Interval (dagen)",
     "startDate": "Startdatum",
-    "everyXDays": "Elke {count} dagen"
+    "everyXDays": "Elke {count} dagen",
+    "all": "Alle",
+    "allDays": "Elke dag",
+    "weekdays": "Werkdagen",
+    "weekends": "Weekenden",
+    "active": "Actief",
+    "idle": "Inactief",
+    "invalid": "Ongeldig",
+    "clearFilter": "Alles tonen",
+    "createSchedule": "Schema maken",
+    "toggleAllSchedules": "Alle schema's schakelen",
+    "refreshStatus": "Status vernieuwen",
+    "scheduleSaved": "Schema opgeslagen.",
+    "scheduleDeleted": "Schema verwijderd.",
+    "scheduleImported": "Schema in formulier geïmporteerd.",
+    "invalidJson": "Ongeldig JSON-formaat.",
+    "summary": "Samenvatting",
+    "endsIn": "Eindigt over {time}"
 }

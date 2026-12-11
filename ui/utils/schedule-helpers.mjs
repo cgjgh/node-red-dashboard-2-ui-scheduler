@@ -710,6 +710,28 @@ export function calculateProgressColor (item, now) {
     return hsvToRgb(hue, 1, 1)
 }
 
+export function formatRemainingTime (endIso, now = Date.now()) {
+    if (!endIso) return ''
+    const endMillis = new Date(endIso).getTime()
+    if (!Number.isFinite(endMillis) || !Number.isFinite(now)) {
+        return ''
+    }
+    const diffSec = Math.floor((endMillis - now) / 1000)
+    if (diffSec <= 0) {
+        return ''
+    }
+    if (diffSec < 60) {
+        return `${diffSec}s`
+    }
+    const totalMin = Math.floor(diffSec / 60)
+    const hours = Math.floor(totalMin / 60)
+    const mins = totalMin % 60
+    if (hours > 0) {
+        return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
+    }
+    return `${mins}m`
+}
+
 export function formatTimestampTime (isoDate, use24HourFormat = true, timeZone = '', locale = 'en') {
     if (!isoDate) return ''
     const date = new Date(isoDate)
@@ -961,4 +983,124 @@ export function buildScheduleOutputDisplay (item, customPayloads = [], t = (k) =
         startLabel: t('custom'),
         startColor: 'blue'
     }
+}
+
+export function buildFormSummaryPreview (form, {
+    use24HourFormat = true,
+    solarEvents = [],
+    daysOfWeek = [],
+    months = [],
+    customPayloads = [],
+    cronDescription = '',
+    t = (k) => k
+} = {}) {
+    if (!form || typeof form !== 'object') return ''
+
+    const getSolarLabel = (eventKey, offset) => {
+        const found = Array.isArray(solarEvents) ? solarEvents.find(e => e.value === eventKey) : null
+        const label = found ? found.title : t(eventKey || '')
+        const num = Number(offset)
+        if (Number.isFinite(num) && num !== 0) {
+            const sign = num > 0 ? '+' : ''
+            return `${label} (${sign}${num}m)`
+        }
+        return label
+    }
+
+    const formatWeekdays = (days) => {
+        if (!Array.isArray(days) || days.length === 0) return ''
+        if (days.length >= 7) return t('allDays')
+        return formatCompactDaysSuffix(days, daysOfWeek, t)
+    }
+
+    const parts = []
+
+    if (form.scheduleType === 'time') {
+        if (form.period === 'minutes') {
+            parts.push(`${t('intervalMinutes')}: ${form.minutesInterval || '-'}`)
+            if (form.timespan === 'duration' && form.duration) {
+                parts.push(`${form.duration}m`)
+            }
+        } else if (form.period === 'hourly') {
+            parts.push(`${t('intervalHours')}: ${form.hourlyInterval || '-'}`)
+            if (form.timespan === 'duration' && form.duration) {
+                parts.push(`${form.duration}m`)
+            }
+        } else {
+            const startStr = formatTime(form.time, use24HourFormat)
+            if (form.timespan === 'time' && form.endTime) {
+                parts.push(`${startStr} – ${formatTime(form.endTime, use24HourFormat)}`)
+            } else if (form.timespan === 'solar' && form.solarEventEnd) {
+                parts.push(`${startStr} – ${getSolarLabel(form.solarEventEnd, form.offsetEnd)}`)
+            } else if (startStr) {
+                parts.push(startStr)
+            }
+
+            if (form.period === 'daily' && Number(form.dailyInterval) > 1) {
+                parts.push(t('everyXDays', { count: form.dailyInterval }))
+            } else if (form.period === 'daily') {
+                const daysStr = formatWeekdays(form.dailyDays)
+                if (daysStr) parts.push(daysStr)
+            } else if (form.period === 'weekly') {
+                const daysStr = formatWeekdays(form.weeklyDays)
+                if (daysStr) parts.push(daysStr)
+            } else if (form.period === 'monthly' && Array.isArray(form.monthlyDays) && form.monthlyDays.length > 0) {
+                parts.push(form.monthlyDays.map(d => d === 'Last' ? t('lastDay') : d).join(', '))
+            } else if (form.period === 'yearly') {
+                const foundMonth = Array.isArray(months) ? months.find(m => m.value === form.yearlyMonth) : null
+                const monthTitle = foundMonth ? foundMonth.title : t(form.yearlyMonth || '')
+                if (monthTitle && form.yearlyDay) {
+                    parts.push(`${monthTitle} ${form.yearlyDay}`)
+                }
+            }
+        }
+    } else if (form.scheduleType === 'solar') {
+        const startSolar = getSolarLabel(form.solarEvent, form.offset)
+        if (form.timespan === 'solar' && form.solarEventEnd) {
+            parts.push(`${startSolar} – ${getSolarLabel(form.solarEventEnd, form.offsetEnd)}`)
+        } else if (form.timespan === 'time' && form.solarEventTimespanTime) {
+            const clockStr = formatTime(form.solarEventTimespanTime, use24HourFormat)
+            if (form.solarEventStart === false) {
+                parts.push(`${clockStr} – ${startSolar}`)
+            } else {
+                parts.push(`${startSolar} – ${clockStr}`)
+            }
+        } else if (form.timespan === 'duration' && form.duration) {
+            parts.push(`${startSolar} (${form.duration}m)`)
+        } else {
+            parts.push(startSolar)
+        }
+
+        const daysStr = formatWeekdays(form.solarDays)
+        if (daysStr) parts.push(daysStr)
+    } else if (form.scheduleType === 'cron') {
+        if (cronDescription && cronDescription !== '-') {
+            parts.push(cronDescription)
+        } else if (form.cronValue) {
+            parts.push(form.cronValue)
+        }
+        if (form.timespan === 'duration' && form.duration) {
+            parts.push(`${form.duration}m`)
+        }
+    }
+
+    const timespanActive = isTimespanSchedule(form)
+    const outputItem = {
+        timespan: timespanActive ? form.timespan : false,
+        payloadType: form.payloadType,
+        payloadValue: form.payloadType === 'custom'
+            ? (form.customPayloadStart?.id ?? form.customPayloadStart)
+            : form.payloadType,
+        endPayloadValue: form.payloadType === 'custom'
+            ? (form.customPayloadEnd?.id ?? form.customPayloadEnd)
+            : false
+    }
+    const output = buildScheduleOutputDisplay(outputItem, customPayloads, t)
+    if (output.endLabel) {
+        parts.push(`${output.startLabel} → ${output.endLabel}`)
+    } else if (output.startLabel) {
+        parts.push(output.startLabel)
+    }
+
+    return parts.filter(Boolean).join(' · ')
 }

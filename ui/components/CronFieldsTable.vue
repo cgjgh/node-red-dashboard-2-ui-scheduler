@@ -1,26 +1,23 @@
 <template>
-    <v-container class="pa-0">
+    <div>
+        <div class="text-subtitle-2 font-weight-semibold mb-2">{{ t('cronFieldsTitle') }}</div>
         <v-data-table
-            :headers="cronHeaders" hide-default-footer items-per-page="-1" :items="cronItems"
-            class="elevation-1"
-        >
-            <template #top>
-                <v-toolbar border color="navigation-background" rounded="lg">
-                    <v-toolbar-title>{{ t('cronFieldsTitle') }}</v-toolbar-title>
-                </v-toolbar>
-            </template>
-        </v-data-table>
-        <v-divider class="my-4" />
-        <p>{{ t('cronIntroFields') }}</p>
-        <br>
-        <p>{{ t('cronIntroValues') }}</p>
-        <br>
-        <p>{{ t('cronIntroDow') }}</p>
-        <br>
-        <p>
-            <b>{{ t('cronIntroNoteLabel') }}</b> {{ t('cronIntroNote') }}
-        </p>
-    </v-container>
+            :headers="cronHeaders"
+            :items="cronItems"
+            density="compact"
+            hide-default-footer
+            items-per-page="-1"
+            class="bordered-card rounded-lg"
+        />
+        <div class="text-caption text-medium-emphasis mt-3 d-flex flex-column ga-2">
+            <p class="ma-0">{{ t('cronIntroFields') }}</p>
+            <p class="ma-0">{{ t('cronIntroValues') }}</p>
+            <p class="ma-0">{{ t('cronIntroDow') }}</p>
+            <p class="ma-0">
+                <strong>{{ t('cronIntroNoteLabel') }}</strong> {{ t('cronIntroNote') }}
+            </p>
+        </div>
+    </div>
 </template>
 
 <script>
@@ -55,14 +52,3 @@ export default {
     }
 }
 </script>
-
-<style scoped>
-.v-data-table {
-    width: 100%;
-}
-
-.v-divider {
-    margin-top: 16px;
-    margin-bottom: 16px;
-}
-</style>

@@ -185,5 +185,22 @@
     "cronCharCommaDesc": "La virgule permet de définir des instants spécifiques et non séquentiels dans la planification cron. Utiliser `15,45` dans le champ minute exécute la tâche à 15 et 45 minutes après l'heure.",
     "intervalDays": "Intervalle (jours)",
     "startDate": "Date de début",
-    "everyXDays": "Tous les {count} jours"
+    "everyXDays": "Tous les {count} jours",
+    "all": "Tous",
+    "allDays": "Tous les jours",
+    "weekdays": "Jours ouvrés",
+    "weekends": "Week-ends",
+    "active": "Actif",
+    "idle": "Inactif",
+    "invalid": "Invalide",
+    "clearFilter": "Tout afficher",
+    "createSchedule": "Créer un horaire",
+    "toggleAllSchedules": "Basculer tous les horaires",
+    "refreshStatus": "Actualiser l'état",
+    "scheduleSaved": "Horaire enregistré.",
+    "scheduleDeleted": "Horaire supprimé.",
+    "scheduleImported": "Horaire importé dans le formulaire.",
+    "invalidJson": "Format JSON invalide.",
+    "summary": "Résumé",
+    "endsIn": "Se termine dans {time}"
 }

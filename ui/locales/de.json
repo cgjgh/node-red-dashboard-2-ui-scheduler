@@ -185,5 +185,22 @@
     "cronCharCommaDesc": "Das Komma erlaubt die Angabe einzelner, nicht aufeinanderfolgender Zeitpunkte im Cron-Zeitplan. Mit `15,45` im Minutenfeld läuft die Aufgabe jeweils zur 15. und 45. Minute.",
     "intervalDays": "Intervall (Tage)",
     "startDate": "Startdatum",
-    "everyXDays": "Alle {count} Tage"
+    "everyXDays": "Alle {count} Tage",
+    "all": "Alle",
+    "allDays": "Jeden Tag",
+    "weekdays": "Werktage",
+    "weekends": "Wochenenden",
+    "active": "Aktiv",
+    "idle": "Inaktiv",
+    "invalid": "Ungültig",
+    "clearFilter": "Alle anzeigen",
+    "createSchedule": "Zeitplan erstellen",
+    "toggleAllSchedules": "Alle Zeitpläne umschalten",
+    "refreshStatus": "Status aktualisieren",
+    "scheduleSaved": "Zeitplan gespeichert.",
+    "scheduleDeleted": "Zeitplan gelöscht.",
+    "scheduleImported": "Zeitplan in das Formular importiert.",
+    "invalidJson": "Ungültiges JSON-Format.",
+    "summary": "Zusammenfassung",
+    "endsIn": "Endet in {time}"
 }

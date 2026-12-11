@@ -185,5 +185,22 @@
     "cronCharCommaDesc": "The comma allows for specific, non-sequential time points to be defined within the cron schedule. Using `15,45` in the minute field runs the task at 15 and 45 minutes past the hour.",
     "intervalDays": "Interval (days)",
     "startDate": "Start Date",
-    "everyXDays": "Every {count} days"
+    "everyXDays": "Every {count} days",
+    "all": "All",
+    "allDays": "Every day",
+    "weekdays": "Weekdays",
+    "weekends": "Weekends",
+    "active": "Active",
+    "idle": "Idle",
+    "invalid": "Invalid",
+    "clearFilter": "Show All",
+    "createSchedule": "Create Schedule",
+    "toggleAllSchedules": "Toggle all schedules",
+    "refreshStatus": "Refresh status",
+    "scheduleSaved": "Schedule saved.",
+    "scheduleDeleted": "Schedule deleted.",
+    "scheduleImported": "Schedule imported into form.",
+    "invalidJson": "Invalid JSON format.",
+    "summary": "Summary",
+    "endsIn": "Ends in {time}"
 }

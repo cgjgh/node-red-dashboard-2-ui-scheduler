@@ -185,5 +185,22 @@
     "cronCharCommaDesc": "La coma permite definir puntos de tiempo específicos y no secuenciales en la programación cron. Usar `15,45` en el campo minuto ejecuta la tarea en los minutos 15 y 45 de cada hora.",
     "intervalDays": "Intervalo (días)",
     "startDate": "Fecha de inicio",
-    "everyXDays": "Cada {count} días"
+    "everyXDays": "Cada {count} días",
+    "all": "Todos",
+    "allDays": "Todos los días",
+    "weekdays": "Días laborables",
+    "weekends": "Fines de semana",
+    "active": "Activo",
+    "idle": "Inactivo",
+    "invalid": "Inválido",
+    "clearFilter": "Mostrar todos",
+    "createSchedule": "Crear horario",
+    "toggleAllSchedules": "Alternar todos los horarios",
+    "refreshStatus": "Actualizar estado",
+    "scheduleSaved": "Horario guardado.",
+    "scheduleDeleted": "Horario eliminado.",
+    "scheduleImported": "Horario importado en el formulario.",
+    "invalidJson": "Formato JSON no válido.",
+    "summary": "Resumen",
+    "endsIn": "Termina en {time}"
 }

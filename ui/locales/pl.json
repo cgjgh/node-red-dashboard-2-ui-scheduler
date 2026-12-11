@@ -185,5 +185,22 @@
     "cronCharCommaDesc": "Przecinek pozwala określić konkretne, niesekwencyjne punkty w czasie w harmonogramie cron. Użycie `15,45` w polu minuty uruchamia zadanie w 15. i 45. minucie każdej godziny.",
     "intervalDays": "Interwał (dni)",
     "startDate": "Data rozpoczęcia",
-    "everyXDays": "Co {count} dni"
+    "everyXDays": "Co {count} dni",
+    "all": "Wszystkie",
+    "allDays": "Codziennie",
+    "weekdays": "Dni robocze",
+    "weekends": "Weekendy",
+    "active": "Aktywny",
+    "idle": "Bezczynny",
+    "invalid": "Nieprawidłowy",
+    "clearFilter": "Pokaż wszystko",
+    "createSchedule": "Utwórz harmonogram",
+    "toggleAllSchedules": "Przełącz wszystkie harmonogramy",
+    "refreshStatus": "Odśwież status",
+    "scheduleSaved": "Harmonogram zapisany.",
+    "scheduleDeleted": "Harmonogram usunięty.",
+    "scheduleImported": "Harmonogram zaimportowany do formularza.",
+    "invalidJson": "Nieprawidłowy format JSON.",
+    "summary": "Podsumowanie",
+    "endsIn": "Kończy się za {time}"
 }

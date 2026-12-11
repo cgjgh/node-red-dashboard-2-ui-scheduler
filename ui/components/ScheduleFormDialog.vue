@@ -3,108 +3,143 @@
         :model-value="modelValue"
         content-class="nrdb2-ui-scheduler"
         :fullscreen="$vuetify.display.xs"
-        rounded="lg"
-        color="background"
-        max-width="500px"
+        max-width="560px"
+        scrollable
         @update:model-value="$emit('update:modelValue', $event)"
     >
-        <v-row v-if="validationResult.alert">
-            <v-alert
-                :model-value="validationResult.alert"
-                :title="t('error')"
-                min-height="fit-content"
-                type="error"
-                closable
-                @update:model-value="$emit('update:validationAlert', $event)"
-            >
-                {{ validationResult.message }}
-            </v-alert>
-        </v-row>
         <v-card
             data-cy="schedule-dialog"
+            :rounded="$vuetify.display.xs ? '0' : 'lg'"
             :class="{ 'bordered-card': !$vuetify.display.xs, 'border-none': $vuetify.display.xs }"
-            class="pa-2"
         >
             <v-card-title
                 data-cy="schedule-dialog-title"
-                class="d-flex align-items-center justify-space-between pb-0 scheduler-button"
+                class="d-flex align-center justify-space-between px-4 py-3 scheduler-button flex-shrink-0"
             >
-                <span class="text-h5">{{ isEditing ? t('editSchedule') : t('newSchedule') }}</span>
-                <div class="d-flex align-items-center">
+                <span class="text-h6 font-weight-semibold">{{ isEditing ? t('editSchedule') : t('newSchedule') }}</span>
+
+                <div class="d-flex align-center ga-1">
                     <v-switch
                         :model-value="form.enabled"
                         :disabled="form.invalid"
                         :label="!$vuetify.display.xs ? (form.enabled ? t('enabled') : t('disabled')) : ''"
-                        :color="form.enabled ? 'green' : 'default'"
-                        required
+                        :color="form.enabled ? 'green-darken-1' : undefined"
+                        :aria-label="form.enabled ? t('enabled') : t('disabled')"
+                        density="compact"
+                        hide-details
                         class="mr-2"
                         @update:model-value="updateField('enabled', $event)"
                     />
-                    <v-btn
-                        v-if="isEditing"
-                        id="nrdb2-ui-scheduler-export-schedule-button"
-                        data-cy="export-schedule-btn"
-                        icon
-                        variant="plain"
-                        color="blue"
-                        @click="$emit('open-export')"
-                    >
-                        <v-icon>mdi-export</v-icon>
-                    </v-btn>
-                    <v-btn
-                        v-if="!isEditing"
-                        id="nrdb2-ui-scheduler-import-schedule-button"
-                        data-cy="import-schedule-btn"
-                        icon
-                        variant="plain"
-                        color="green"
-                        @click="$emit('open-import')"
-                    >
-                        <v-icon>mdi-import</v-icon>
-                    </v-btn>
-                    <v-btn
-                        v-if="isEditing"
-                        id="nrdb2-ui-scheduler-delete-schedule-button"
-                        data-cy="delete-schedule-btn"
-                        icon
-                        color="red-lighten-1"
-                        @click="$emit('open-delete')"
-                    >
-                        <v-icon>mdi-delete</v-icon>
-                    </v-btn>
+
+                    <v-tooltip v-if="isEditing" :text="t('exportSchedule')" location="bottom">
+                        <template #activator="{ props: tipProps }">
+                            <v-btn
+                                id="nrdb2-ui-scheduler-export-schedule-button"
+                                v-bind="tipProps"
+                                data-cy="export-schedule-btn"
+                                icon="mdi-export"
+                                size="small"
+                                variant="text"
+                                color="primary"
+                                :aria-label="t('exportSchedule')"
+                                @click="$emit('open-export')"
+                            />
+                        </template>
+                    </v-tooltip>
+
+                    <v-tooltip v-if="!isEditing" :text="t('importSchedule')" location="bottom">
+                        <template #activator="{ props: tipProps }">
+                            <v-btn
+                                id="nrdb2-ui-scheduler-import-schedule-button"
+                                v-bind="tipProps"
+                                data-cy="import-schedule-btn"
+                                icon="mdi-import"
+                                size="small"
+                                variant="text"
+                                color="primary"
+                                :aria-label="t('importSchedule')"
+                                @click="$emit('open-import')"
+                            />
+                        </template>
+                    </v-tooltip>
+
+                    <v-tooltip v-if="isEditing" :text="t('delete')" location="bottom">
+                        <template #activator="{ props: tipProps }">
+                            <v-btn
+                                id="nrdb2-ui-scheduler-delete-schedule-button"
+                                v-bind="tipProps"
+                                data-cy="delete-schedule-btn"
+                                icon="mdi-delete-outline"
+                                size="small"
+                                variant="text"
+                                color="red-darken-1"
+                                :aria-label="t('delete')"
+                                @click="$emit('open-delete')"
+                            />
+                        </template>
+                    </v-tooltip>
                 </div>
             </v-card-title>
-            <v-card-text class="pt-0">
-                <v-row justify="center">
-                    <v-col cols="12" class="pt-0">
+
+            <v-divider />
+
+            <div v-if="validationResult.alert" class="px-4 pt-3 flex-shrink-0">
+                <v-alert
+                    data-cy="schedule-validation-alert"
+                    :model-value="validationResult.alert"
+                    :title="t('error')"
+                    color="red-darken-1"
+                    variant="tonal"
+                    density="compact"
+                    type="error"
+                    closable
+                    @update:model-value="$emit('update:validationAlert', $event)"
+                >
+                    {{ validationResult.message }}
+                </v-alert>
+            </div>
+
+            <v-card-text class="pa-4">
+                <v-row dense>
+                    <v-col cols="12" :sm="uiProps.uiOptionTopic ? 7 : 12">
                         <v-text-field
                             id="nrdb2-ui-scheduler-schedule-name-input"
                             data-cy="schedule-name-input"
                             :model-value="form.name"
                             :label="t('scheduleName')"
                             :rules="[rules.required]"
+                            :error-messages="isDuplicateName ? [t('scheduleNameUnique')] : []"
+                            variant="outlined"
+                            density="comfortable"
                             required
                             @update:model-value="updateField('name', $event)"
                         >
                             <template #append-inner>
-                                <v-icon v-if="!isDuplicateName" color="green" icon="mdi-check-circle" />
-                                <v-icon v-else color="red" icon="mdi-close-circle" />
+                                <v-icon
+                                    v-if="form.name && form.name.trim() && !isDuplicateName"
+                                    color="green-darken-1"
+                                    size="small"
+                                    icon="mdi-check-circle"
+                                />
+                                <v-icon
+                                    v-else-if="isDuplicateName"
+                                    color="red-darken-1"
+                                    size="small"
+                                    icon="mdi-close-circle"
+                                />
                             </template>
                         </v-text-field>
                     </v-col>
-                </v-row>
 
-                <v-row v-if="uiProps.uiOptionTopic" no-gutters justify="center">
-                    <v-col cols="12" class="d-flex justify-center">
-                        <v-label>{{ t('topic') }}</v-label>
-                    </v-col>
-                    <v-col cols="12">
+                    <v-col v-if="uiProps.uiOptionTopic" cols="12" sm="5">
                         <v-select
                             :model-value="form.topic"
                             :items="availableTopics"
                             :label="t('selectTopic')"
-                            required
                             :rules="[rules.required]"
+                            variant="outlined"
+                            density="comfortable"
+                            required
                             @update:model-value="updateField('topic', $event)"
                         >
                             <template #prepend-inner>
@@ -114,38 +149,51 @@
                     </v-col>
                 </v-row>
 
-                <v-row
+                <div
                     v-if="[uiProps.uiOptionTime, uiProps.uiOptionSolar, uiProps.uiOptionCron].filter(Boolean).length > 1"
-                    no-gutters
-                    class="d-flex justify-center"
+                    class="mt-1 mb-4"
                 >
-                    <v-col cols="12" class="d-flex justify-center">
-                        <v-label>{{ t('type') }}</v-label>
-                    </v-col>
-                    <v-col cols="12" class="d-flex justify-center">
-                        <v-btn-toggle
-                            :model-value="form.scheduleType"
-                            class="scheduler-button"
-                            :label="t('scheduleType')"
-                            mandatory
-                            divided
-                            variant="elevated"
-                            border="sm"
-                            rounded="xl"
-                            @update:model-value="updateField('scheduleType', $event)"
+                    <div class="text-caption text-medium-emphasis font-weight-medium mb-1">
+                        {{ t('scheduleType') }}
+                    </div>
+                    <v-btn-toggle
+                        :model-value="form.scheduleType"
+                        class="scheduler-button scheduler-toggle w-100 d-flex"
+                        mandatory
+                        divided
+                        variant="outlined"
+                        color="primary"
+                        density="comfortable"
+                        rounded="lg"
+                        @update:model-value="updateField('scheduleType', $event)"
+                    >
+                        <v-btn
+                            v-if="uiProps.uiOptionTime"
+                            class="flex-grow-1"
+                            prepend-icon="mdi-clock-outline"
+                            value="time"
                         >
-                            <v-btn v-if="uiProps.uiOptionTime" prepend-icon="mdi-clock-outline" value="time">
-                                {{ t('time') }}
-                            </v-btn>
-                            <v-btn v-if="uiProps.uiOptionSolar" prepend-icon="mdi-sun-clock" value="solar">
-                                {{ t('solar') }}
-                            </v-btn>
-                            <v-btn v-if="uiProps.uiOptionCron" prepend-icon="mdi-code-brackets" value="cron">
-                                {{ t('cron') }}
-                            </v-btn>
-                        </v-btn-toggle>
-                    </v-col>
-                </v-row>
+                            {{ t('time') }}
+                        </v-btn>
+                        <v-btn
+                            v-if="uiProps.uiOptionSolar"
+                            data-cy="schedule-type-solar"
+                            class="flex-grow-1"
+                            prepend-icon="mdi-sun-clock"
+                            value="solar"
+                        >
+                            {{ t('solar') }}
+                        </v-btn>
+                        <v-btn
+                            v-if="uiProps.uiOptionCron"
+                            class="flex-grow-1"
+                            prepend-icon="mdi-code-brackets"
+                            value="cron"
+                        >
+                            {{ t('cron') }}
+                        </v-btn>
+                    </v-btn-toggle>
+                </div>
 
                 <TimeScheduleFields
                     v-if="form.scheduleType === 'time'"
@@ -208,12 +256,27 @@
                     @update-field="(field, value) => updateField(field, value)"
                 />
             </v-card-text>
-            <v-card-actions class="d-flex justify-center mb-5">
-                <v-btn data-cy="save-schedule-btn" variant="outlined" color="green" @click="$emit('save')">
-                    {{ t('save') }}
-                </v-btn>
-                <v-btn data-cy="cancel-schedule-btn" variant="outlined" color="red" @click="$emit('cancel')">
+
+            <v-divider />
+
+            <div v-if="formSummaryPreview" class="px-4 pt-3 pb-0 flex-shrink-0">
+                <div
+                    data-cy="form-summary-preview"
+                    class="nrdb2-summary-banner rounded-lg px-3 py-2 d-flex align-center ga-2 text-caption"
+                >
+                    <v-icon size="small" color="primary" class="flex-shrink-0">mdi-eye-outline</v-icon>
+                    <span class="font-weight-medium flex-shrink-0">{{ t('summary') }}:</span>
+                    <span class="truncate-text" :title="formSummaryPreview">{{ formSummaryPreview }}</span>
+                </div>
+            </div>
+
+            <v-card-actions class="px-4 py-3 flex-shrink-0">
+                <v-spacer />
+                <v-btn data-cy="cancel-schedule-btn" variant="text" @click="$emit('cancel')">
                     {{ t('cancel') }}
+                </v-btn>
+                <v-btn data-cy="save-schedule-btn" variant="flat" color="primary" @click="$emit('save')">
+                    {{ t('save') }}
                 </v-btn>
             </v-card-actions>
         </v-card>
@@ -221,6 +284,8 @@
 </template>
 
 <script>
+import { buildFormSummaryPreview } from '../utils/schedule-helpers.mjs'
+
 import CronScheduleFields from './CronScheduleFields.vue'
 import OutputPayloadFields from './OutputPayloadFields.vue'
 import SolarScheduleFields from './SolarScheduleFields.vue'
@@ -348,6 +413,17 @@ export default {
     computed: {
         availableTopics () {
             return this.topics && this.topics.length ? this.topics : (this.uiProps.topics || [])
+        },
+        formSummaryPreview () {
+            return buildFormSummaryPreview(this.form, {
+                use24HourFormat: Boolean(this.uiProps.use24HourFormat),
+                solarEvents: this.solarEvents,
+                daysOfWeek: this.daysOfWeek,
+                months: this.months,
+                customPayloads: this.customPayloads,
+                cronDescription: this.cronDescription,
+                t: this.t
+            })
         }
     },
     methods: {

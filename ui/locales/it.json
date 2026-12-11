@@ -185,5 +185,22 @@
     "cronCharCommaDesc": "La virgola consente di definire punti temporali specifici e non sequenziali nella pianificazione cron. Usare `15,45` nel campo minuto esegue l'attività al minuto 15 e 45 di ogni ora.",
     "intervalDays": "Intervallo (giorni)",
     "startDate": "Data di inizio",
-    "everyXDays": "Ogni {count} giorni"
+    "everyXDays": "Ogni {count} giorni",
+    "all": "Tutti",
+    "allDays": "Tutti i giorni",
+    "weekdays": "Giorni feriali",
+    "weekends": "Fine settimana",
+    "active": "Attivo",
+    "idle": "Inattivo",
+    "invalid": "Non valido",
+    "clearFilter": "Mostra tutto",
+    "createSchedule": "Crea programma",
+    "toggleAllSchedules": "Attiva/disattiva tutti i programmi",
+    "refreshStatus": "Aggiorna stato",
+    "scheduleSaved": "Programma salvato.",
+    "scheduleDeleted": "Programma eliminato.",
+    "scheduleImported": "Programma importato nel modulo.",
+    "invalidJson": "Formato JSON non valido.",
+    "summary": "Riepilogo",
+    "endsIn": "Termina tra {time}"
 }
