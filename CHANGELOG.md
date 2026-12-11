@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.4.1](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/compare/v3.4.0...v3.4.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* resolve open scheduling, DST, timezone, persistence, and UI bugs ([7641a98](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/commit/7641a98ea9e756a2e4c9065238f5d11f81ab32e2))
+* resolve open scheduling, DST, timezone, persistence, and UI bugs ([9a7c2fc](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/commit/9a7c2fc1e3212f186757c451029299861f067c85))
+
 ## [3.4.0](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/compare/3.3.7...v3.4.0) (2026-12-11)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@cgjgh/node-red-dashboard-2-ui-scheduler",
-  "version": "3.4.0",
+  "version": "3.4.1",
   "description": "A UI scheduler node that integrates with Node-RED Dashboard 2.0",
   "keywords": [
     "node-red",
