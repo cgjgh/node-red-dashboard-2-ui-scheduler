@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.5.0](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/compare/v3.4.1...v3.5.0) (2026-12-11)
+
+
+### Features
+
+* add mandatory timespan, first day of week, overview end/solar times, and output column ([80d4bf3](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/commit/80d4bf399f4c18eb5f8876f649459454055863ee))
+* add mandatory timespan, first day of week, overview end/solar times, and output column ([416994f](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/commit/416994f7f29d8e0f049a05185e8b72fb6cc0e63b))
+
 ## [3.4.1](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/compare/v3.4.0...v3.4.1) (2026-12-11)
 
 
