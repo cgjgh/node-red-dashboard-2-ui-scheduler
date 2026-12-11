@@ -10,9 +10,6 @@
 <br/>
 This repository contains a Scheduler Node for Node-RED Dashboard 2.0. This node allows you to schedule the injection of payloads from dashboard UI to start flows at specified times or intervals.
 
-## Important Note
-This node is still in beta and is not yet ready for production use. Any contribution or feedback is welcome.
-
 ## Features
 
 - 🔌 **Integration with Node-RED Dashboard 2.0:** UI-based schedule management made effortless.
@@ -56,6 +53,9 @@ Alternatively, run the following command in your Node-RED user directory - typic
 Finding this useful? By supporting my Node-RED Dashboard development, you’ll help drive new features, enhancements, and updates. Your encouragement means everything—thank you for considering!
 
 <a href="https://www.buymeacoffee.com/cgjgh" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/arial-blue.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+
+## 🔒 Remote Access for Node-RED & Dashboard 2.0
+Need secure remote access to your self-hosted Node-RED Editor and Dashboard 2.0 without port forwarding or `settings.js` edits? Check out **[NR Connect](https://app.nr-connect.com/)** — a zero-config Cloudflare Tunnel plugin I built with split Flow Editor security and per-page Dashboard 2.0 access control.
 
 ## 💡Usage
 
