@@ -276,6 +276,7 @@ module.exports = function (RED) {
                     analytics(data, 'AKfycbyl1LXSmMQlJRXZ9cDt9PeeUUS34QeYHD2MdGDaw_X-4aXOlH3UCeYMXeBzO0HKN8wt')
                 }
                 node.postponeSerialisation = false
+                persistence.flushIfQueued()
             } catch (err) {
                 if (node.schedules) {
                     const tasks = getTasks(node)

@@ -129,4 +129,125 @@ describe('nodes/lib/persistence', () => {
             fs.rmSync(tmpDir, { recursive: true, force: true })
         }
     })
+
+    it('queues legacy v1 -> v2 upgrade during postponeSerialisation and preserves Last and non-array days', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-scheduler-upgrade-'))
+        const node = {
+            id: 'legacy-node',
+            storeName: 'local_file_system',
+            closing: false,
+            postponeSerialisation: true,
+            serialisationTimer: null,
+            queuedSerialisationRequest: null,
+            serialisationRequestBusy: null,
+            contextAvailable: false,
+            locale: 'en',
+            timeZone: 'UTC',
+            use24HourFormat: true,
+            schedules: [],
+            warn: () => {},
+            error: (msg) => { throw new Error(msg) }
+        }
+
+        try {
+            const stateMap = new Map()
+            const base = {
+                emit: () => {},
+                stores: {
+                    state: {
+                        set (_b, n, _m, key, val) {
+                            stateMap.set(`${n.id}:${key}`, val)
+                        },
+                        getProperty (nodeId, key) {
+                            return stateMap.get(`${nodeId}:${key}`)
+                        }
+                    }
+                }
+            }
+            const RED = {
+                log: { debug: () => {} },
+                util: { generateId: (() => { let n = 0; return () => `gen-${++n}` })() },
+                _: (k) => k
+            }
+            const taskRunner = {
+                updateTask: async () => {},
+                updateNextStatus: () => {},
+                updateNodeNextInfo: () => {}
+            }
+
+            const manager = createPersistenceManager({
+                RED,
+                node,
+                base,
+                persistenceConfig: {
+                    FSAvailable: true,
+                    persistPath: tmpDir,
+                    STORE_NAMES: ['NONE', 'local_file_system']
+                },
+                getTaskRunner: () => taskRunner
+            })
+
+            const legacyState = {
+                dynamicSchedules: [
+                    {
+                        name: 'Monthly Last',
+                        schedule: {
+                            id: 'm1',
+                            name: 'Monthly Last',
+                            topic: 'Topic 1',
+                            enabled: true,
+                            scheduleType: 'time',
+                            period: 'monthly',
+                            days: [1, 'last', 'Monday'],
+                            time: '09:00',
+                            hasEndTime: false,
+                            payloadType: true,
+                            payloadValue: true
+                        }
+                    },
+                    {
+                        name: 'Yearly Number',
+                        schedule: {
+                            id: 'y1',
+                            name: 'Yearly Number',
+                            topic: 'Topic 1',
+                            enabled: true,
+                            scheduleType: 'time',
+                            period: 'yearly',
+                            month: 3,
+                            days: 15,
+                            time: '10:00',
+                            hasDuration: false,
+                            payloadType: true,
+                            payloadValue: true
+                        }
+                    }
+                ]
+            }
+
+            fs.writeFileSync(manager.getPersistFilePath(), JSON.stringify(legacyState), 'utf8')
+
+            await manager.deserialise()
+
+            assert.ok(node.queuedSerialisationRequest)
+            assert.equal(node.serialisationTimer, null)
+            assert.deepEqual(node.schedules[0].days, [1, 'Last', 'monday'])
+            assert.equal(node.schedules[1].days, 15)
+
+            node.postponeSerialisation = false
+            manager.flushIfQueued()
+            assert.ok(node.serialisationTimer)
+
+            await new Promise(resolve => setTimeout(resolve, 600))
+            const upgraded = JSON.parse(fs.readFileSync(manager.getPersistFilePath(), 'utf8'))
+            assert.equal(upgraded.version, 2)
+            assert.equal(upgraded.schedules.length, 2)
+        } finally {
+            if (node.serialisationTimer) {
+                clearTimeout(node.serialisationTimer)
+                node.serialisationTimer = null
+            }
+            fs.rmSync(tmpDir, { recursive: true, force: true })
+        }
+    })
 })

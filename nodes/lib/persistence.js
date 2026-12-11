@@ -133,12 +133,18 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
     }
 
     function requestSerialisation () {
-        if (node.closing || node.postponeSerialisation) {
+        if (node.closing) {
             return
         }
 
         node.queuedSerialisationRequest = Date.now()
-        if (!node.serialisationRequestBusy) {
+        if (!node.postponeSerialisation && !node.serialisationRequestBusy) {
+            scheduleSerialisationFlush()
+        }
+    }
+
+    function flushIfQueued () {
+        if (node.queuedSerialisationRequest && !node.closing && !node.postponeSerialisation && !node.serialisationRequestBusy) {
             scheduleSerialisationFlush()
         }
     }
@@ -210,13 +216,14 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
                     schedule.id = RED.util.generateId()
                 }
 
-                if (schedule.days) {
-                    schedule.days = schedule.days.map(day =>
-                        typeof day === 'string' ? day.toLowerCase() : day
-                    )
+                if (Array.isArray(schedule.days)) {
+                    schedule.days = schedule.days.map(day => {
+                        if (typeof day !== 'string') return day
+                        return day.toLowerCase() === 'last' ? 'Last' : day.toLowerCase()
+                    })
                 }
 
-                if (schedule.solarDays) {
+                if (Array.isArray(schedule.solarDays)) {
                     schedule.solarDays = schedule.solarDays.map(day =>
                         typeof day === 'string' ? day.toLowerCase() : day
                     )
@@ -324,6 +331,7 @@ function createPersistenceManager ({ RED, node, base, persistenceConfig, getTask
 
     return {
         getPersistFilePath,
+        flushIfQueued,
         requestSerialisation,
         serialise,
         deserialise

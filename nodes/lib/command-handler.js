@@ -485,7 +485,7 @@ function createCommandHandler ({ RED, node, config, base, version, packageName, 
                         }
                         base.emit('msg-input:' + node.id, m, node)
                     }
-                })
+                }, { bypassCache: !msg.silent })
             } else if (msg.action === 'exportSchedule') {
                 exportUISchedule(msg)
             } else {

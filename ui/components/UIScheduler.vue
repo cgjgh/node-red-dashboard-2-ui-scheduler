@@ -649,6 +649,9 @@ export default {
             this.isEditing = false
             this.currentSchedule = null
             this.resetForm()
+            if (this.form.scheduleType === 'cron') {
+                this.getCronDescription(this.form.cronValue)
+            }
             this.dialog = true
         },
         closeDialog () {

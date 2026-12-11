@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict')
 const { describe, it } = require('node:test')
 
+const { clearUpdateCheckCache } = require('../nodes/lib/update-checker.js')
+
 const { closeNode, createHarness } = require('./helpers/mock-red.js')
 
 const sampleCronSchedule = (name, overrides = {}) => ({
@@ -275,6 +277,47 @@ describe('nodes/lib/command-handler', () => {
             })
             assert.equal(node.schedules.length, 0)
         } finally {
+            await closeNode(node)
+        }
+    })
+
+    it('uses cache for silent checkUpdate and bypasses cache for manual checkUpdate', async () => {
+        const { createNode, emitted } = createHarness()
+        const { node, evts } = createNode({ topics: ['t1'] })
+        const originalFetch = globalThis.fetch
+        let fetchCount = 0
+
+        clearUpdateCheckCache()
+        globalThis.fetch = async () => {
+            fetchCount++
+            return {
+                ok: true,
+                json: async () => ({ version: '9.9.9' })
+            }
+        }
+
+        try {
+            await evts.beforeSend({ action: 'checkUpdate', silent: true })
+            await new Promise(resolve => setTimeout(resolve, 20))
+            assert.equal(fetchCount, 1)
+
+            // Silent repeat uses cached result without fetching again
+            await evts.beforeSend({ action: 'checkUpdate', silent: true })
+            await new Promise(resolve => setTimeout(resolve, 20))
+            assert.equal(fetchCount, 1)
+
+            // Manual checkUpdate (!silent) bypasses cache and triggers fresh fetch
+            await evts.beforeSend({ action: 'checkUpdate' })
+            await new Promise(resolve => setTimeout(resolve, 20))
+            assert.equal(fetchCount, 2)
+
+            const updateEvents = emitted.filter(e => e.msg.event === 'updateCheck')
+            assert.equal(updateEvents.length, 3)
+            assert.equal(updateEvents[0].msg.silent, true)
+            assert.equal(updateEvents[2].msg.silent, undefined)
+        } finally {
+            globalThis.fetch = originalFetch
+            clearUpdateCheckCache()
             await closeNode(node)
         }
     })
