@@ -1,4 +1,4 @@
-.main {
+.nrdb2-ui-scheduler.main {
   min-width: 100%;
   /* Allows content to shrink */
   max-width: fit-content;
@@ -10,72 +10,72 @@
 }
 
 /* even rows color */
-.v-data-table tbody tr:nth-of-type(even) {
+.nrdb2-ui-scheduler .v-data-table tbody tr:nth-of-type(even) {
   background-color: rgba(0, 0, 0, 0.03);
 }
 
 /* end column  */
-.v-data-table__td.v-data-table-column--align-center {
+.nrdb2-ui-scheduler .v-data-table__td.v-data-table-column--align-center {
   margin-right: 0 !important;
   padding-right: 0 !important;
 }
 
 /* start column  */
-.v-data-table__td.v-data-table-column--align-start {
+.nrdb2-ui-scheduler .v-data-table__td.v-data-table-column--align-start {
   margin-right: 0 !important;
   padding-right: 0 !important;
 }
 
-.truncate-text {
+.nrdb2-ui-scheduler .truncate-text {
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
 
-.bordered-card {
+.nrdb2-ui-scheduler .bordered-card {
   border: 1px solid var(--v-theme-group-outline);
 }
 
-.border-none {
+.nrdb2-ui-scheduler .border-none {
   border: none;
 }
 
-.text-green {
+.nrdb2-ui-scheduler .text-green {
   color: green;
 }
 
-.text-red {
+.nrdb2-ui-scheduler .text-red {
   color: red;
 }
 
-.centered-input .v-field__input {
+.nrdb2-ui-scheduler .centered-input .v-field__input {
   text-align: center;
 }
 
-.centered-subheader .v-list-subheader__text {
+.nrdb2-ui-scheduler .centered-subheader .v-list-subheader__text {
   margin-left: auto !important;
   margin-right: auto !important;
 }
 
-.prepend-icon-spacing .v-list-item__spacer {
+.nrdb2-ui-scheduler .prepend-icon-spacing .v-list-item__spacer {
   width: 15px !important;
 }
 
-.no-padding-start .v-list-group__items .v-list-item {
+.nrdb2-ui-scheduler .no-padding-start .v-list-group__items .v-list-item {
   padding-inline-start: 0px !important;
 }
 
-.scheduler-button .v-btn--density-compact {
+.nrdb2-ui-scheduler .scheduler-button .v-btn--density-compact {
   --widget-row-height: 32px !important;
   max-height: 32px !important;
 }
 
-.scheduler-button .v-btn--density-comfortable {
+.nrdb2-ui-scheduler .scheduler-button .v-btn--density-comfortable {
   --widget-row-height: 38px !important;
   max-height: 38px !important;
 }
 
-.scheduler-button .v-btn--density-default {
+.nrdb2-ui-scheduler .scheduler-button .v-btn--density-default {
   --widget-row-height: 48px !important;
   max-height: 48px !important;
 }

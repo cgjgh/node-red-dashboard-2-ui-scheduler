@@ -1,7 +1,7 @@
 <!-- eslint-disable vue/valid-v-slot -->
 <!-- eslint-disable vuetify/no-deprecated-components -->
 <template class="px-0 py-2 main">
-    <v-container class="pa-0 main" style="border: 1.5px solid grey; border-radius: 10px">
+    <v-container class="pa-0 main nrdb2-ui-scheduler" style="border: 1.5px solid grey; border-radius: 10px">
         <v-toolbar border color="navigation-background" rounded="lg">
             <v-toolbar-title
                 :class="['truncate-text', { 'text-body-1': selectedTopic !== 'All' && $vuetify.display.xs }]"
@@ -443,7 +443,7 @@
             </template>
         </v-data-table>
 
-        <v-dialog v-model="dialog" :fullscreen="$vuetify.display.xs" rounded="lg" color="background" max-width="500px">
+        <v-dialog v-model="dialog" content-class="nrdb2-ui-scheduler" :fullscreen="$vuetify.display.xs" rounded="lg" color="background" max-width="500px">
             <v-row v-if="validationResult.alert">
                 <v-alert
                     v-model="validationResult.alert" :title="t('error')" min-height="fit-content" type="error"
@@ -536,7 +536,7 @@
                                 </v-btn>
                                 <v-btn
                                     v-if="props.uiOptionCron" prepend-icon="mdi-code-brackets"
-                                    group:selected="cronType()" value="cron"
+                                    value="cron"
                                 >
                                     {{ t('cron') }}
                                 </v-btn>
@@ -753,7 +753,7 @@
                                 <v-text-field
                                     v-if="props.uiOptionNewTimePicker" v-model="formattedEndTime"
                                     :active="modalEndTime" :focused="modalEndTime" :label="t('endTime')" readonly
-                                    :rules="[rules.endTimeRule]"
+                                    :rules="[rules.required]"
                                 >
                                     <template #prepend-inner>
                                         <v-icon color="red" icon="mdi-clock-end" />
@@ -1066,7 +1066,7 @@
                                 v-model="customPayloadStart" :items="customPayloads"
                                 :item-title="getCustomPayloadTitle" item-value="id"
                                 :label="isTimespanSchedule ? (timespan !== 'time' ? t('customOutputStart') : (solarEventStart && scheduleType === 'solar' ? t('customOutputSolarEvent') : t('customOutputStart'))) : t('customOutput')"
-                                no-data-text="No custom payloads defined" :rules="rules.required"
+                                no-data-text="No custom payloads defined" :rules="[rules.required]"
                             >
                                 <template #prepend-inner>
                                     <v-icon
@@ -1088,7 +1088,7 @@
                                 v-model="customPayloadEnd" :items="customPayloads"
                                 :item-title="getCustomPayloadTitle" item-value="id"
                                 :label="isTimespanSchedule && timespan !== 'time' ? t('customOutputEnd') : (!solarEventStart && scheduleType === 'solar' ? t('customOutputSolarEvent') : t('customOutputEnd'))"
-                                no-data-text="No custom payloads defined" :rules="rules.required"
+                                no-data-text="No custom payloads defined" :rules="[rules.required]"
                             >
                                 <template #prepend-inner>
                                     <v-icon
@@ -1113,7 +1113,7 @@
         </v-dialog>
 
         <v-dialog
-            v-model="dialogDelete" min-width="fit-content" scrim="red-darken-4" color="background"
+            v-model="dialogDelete" content-class="nrdb2-ui-scheduler" min-width="fit-content" scrim="red-darken-4" color="background"
             max-width="500px"
         >
             <v-card>
@@ -1133,7 +1133,7 @@
             </v-card>
         </v-dialog>
         <!-- Export Dialog -->
-        <v-dialog v-model="showExportDialog" max-width="500">
+        <v-dialog v-model="showExportDialog" content-class="nrdb2-ui-scheduler" max-width="500">
             <v-card>
                 <!-- Notification Alert: Displays copy status (or error messages) -->
                 <v-row v-if="copiedAlert">
@@ -1170,7 +1170,7 @@
         </v-dialog>
 
         <!-- Import Dialog -->
-        <v-dialog v-model="showImportDialog" max-width="500">
+        <v-dialog v-model="showImportDialog" content-class="nrdb2-ui-scheduler" max-width="500">
             <v-card>
                 <v-card-title class="text-h5"> {{ t('importSchedule') }}</v-card-title>
                 <v-card-text>
@@ -1191,13 +1191,8 @@
     </v-container>
 </template>
 
-<script setup>
-// eslint-disable-next-line no-unused-vars
-import { defaultItems, pad } from '@vue-js-cron/core'
-// eslint-disable-next-line no-unused-vars
-import { useDisplay } from 'vuetify'
-</script>
 <script>
+import { defaultItems } from '@vue-js-cron/core'
 import { mapState } from 'vuex'
 
 // Import translations
@@ -1284,13 +1279,6 @@ export default {
             default: '* * * * *'
         }
     },
-    // setup () {
-    //     const { mobile } = useDisplay()
-
-    //     return {
-    //         isMobile: mobile
-    //     }
-    // },
     data: () => {
         return {
             // General state
@@ -1396,6 +1384,9 @@ export default {
             exportedSchedule: '',
             exportError: '',
             exportTimeout: null,
+            nowInterval: null,
+            cronTimeout: null,
+            copiedAlertTimeout: null,
 
             // Import dialog state
             importText: '',
@@ -1773,9 +1764,25 @@ export default {
     },
     mounted () {
         this.updateNowUTC()
-        setInterval(this.updateNowUTC, 1000)
+        this.nowInterval = setInterval(this.updateNowUTC, 1000)
     },
     unmounted () {
+        if (this.nowInterval) {
+            clearInterval(this.nowInterval)
+            this.nowInterval = null
+        }
+        if (this.exportTimeout) {
+            clearTimeout(this.exportTimeout)
+            this.exportTimeout = null
+        }
+        if (this.cronTimeout) {
+            clearTimeout(this.cronTimeout)
+            this.cronTimeout = null
+        }
+        if (this.copiedAlertTimeout) {
+            clearTimeout(this.copiedAlertTimeout)
+            this.copiedAlertTimeout = null
+        }
     },
 
     methods: {
@@ -1795,6 +1802,10 @@ export default {
         onInput (msg) {
             this.$store.commit('data/bind', { widgetId: this.id, msg })
             if (msg.payload?.cronExpression) {
+                if (this.cronTimeout) {
+                    clearTimeout(this.cronTimeout)
+                    this.cronTimeout = null
+                }
                 this.cronDescription = msg.payload?.cronExpression.description || ''
                 this.cronExpValid = msg.payload?.cronExpression.valid || false
                 this.cronNextDates = msg.payload?.cronExpression.nextDates || null
@@ -1976,9 +1987,13 @@ export default {
         },
         getCronDescription (expression) {
             this.cronLoading = true
+            if (this.cronTimeout) {
+                clearTimeout(this.cronTimeout)
+            }
             const msg = { action: 'describe', payload: { cronExpression: expression } }
             this.$socket.emit('widget-action', this.id, msg)
-            setTimeout(() => {
+            this.cronTimeout = setTimeout(() => {
+                this.cronTimeout = null
                 if (this.cronLoading) {
                     this.cronLoading = false
                     this.cronExpValid = false
@@ -2207,7 +2222,7 @@ export default {
                     }
                 }
             } else if (this.scheduleType === 'solar') {
-                if (!this.props.defaultLocation || this.defaultLocation === '') {
+                if (!this.props.defaultLocation) {
                     return { alert: true, message: this.t('solarLocationRequired') }
                 }
                 if (!this.solarEvent) {
@@ -2302,13 +2317,13 @@ export default {
                 this.$socket.emit('widget-action', this.id, {
                     action: 'setEnabled',
                     payload: { id: item.id, enabled },
-                    topic: item.topics
+                    topic: item.topic
                 })
             } else if (item.name) { // remove later
                 this.$socket.emit('widget-action', this.id, {
                     action: 'setEnabled',
                     payload: { name: item.name, enabled },
-                    topic: item.topics
+                    topic: item.topic
                 })
             }
         },
@@ -2577,8 +2592,12 @@ export default {
             this.exportError = ''
             this.exportedSchedule = ''
 
+            if (this.exportTimeout) {
+                clearTimeout(this.exportTimeout)
+            }
             // Start a timeout so that if the schedule isn't received in 5s, show error.
             this.exportTimeout = setTimeout(() => {
+                this.exportTimeout = null
                 if (this.exportLoading) {
                     this.exportLoading = false
                     this.exportError = this.t('exportTimeout')
@@ -2598,8 +2617,12 @@ export default {
                 .writeText(this.exportedScheduleJSON)
                 .then(() => {
                     this.copiedAlert = true
+                    if (this.copiedAlertTimeout) {
+                        clearTimeout(this.copiedAlertTimeout)
+                    }
                     // Auto-dismiss after 3 seconds.
-                    setTimeout(() => {
+                    this.copiedAlertTimeout = setTimeout(() => {
+                        this.copiedAlertTimeout = null
                         this.copiedAlert = false
                     }, 3000)
                 })
@@ -2609,6 +2632,10 @@ export default {
         },
         closeExportDialog () {
             this.showExportDialog = false
+            if (this.exportTimeout) {
+                clearTimeout(this.exportTimeout)
+                this.exportTimeout = null
+            }
             // Remove the socket listener for cleanliness.
             // this.$socket.off('exported-schedule')
         },
@@ -2691,20 +2718,16 @@ export default {
             }
         },
 
-        copyToClipboard (item) {
-            const el = document.createElement('textarea')
-            el.value = JSON.stringify(item)
-            document.body.appendChild(el)
-            el.select()
-            document.execCommand('copy')
-            document.body.removeChild(el)
-            alert('Copied to clipboard!')
-        },
-
-        // Simple translation function that returns the message for a given key.
-        // If the key is not found, it falls back to displaying the key.
-        t (key) {
-            return this.localeMessages[key] || key
+        // Simple translation function that returns the message for a given key,
+        // interpolating `{param}` placeholders when `params` is provided.
+        t (key, params = null) {
+            let text = this.localeMessages[key] || key
+            if (params && typeof params === 'object') {
+                for (const [paramKey, paramValue] of Object.entries(params)) {
+                    text = text.replaceAll(`{${paramKey}}`, String(paramValue))
+                }
+            }
+            return text
         }
     }
 }

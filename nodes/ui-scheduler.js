@@ -2,7 +2,6 @@
 /* eslint-disable no-case-declarations */
 /* eslint-disable no-console */
 
-const { exec } = require('child_process')
 const fs = require('fs')
 const path = require('path')
 
@@ -46,14 +45,18 @@ function setLocale (config, settingsLang) {
     return config.locale
 }
 
-// globally accesible milliseconds formatter
-let enhancedMs = createMs({ language: 'en' })
-function initializeMs (language) {
-    enhancedMs = createMs({ language })
+// Per-locale milliseconds formatter cache
+const msFormatterCache = new Map()
+function getMsFormatter (locale = 'en') {
+    const lang = availableLocales.includes(locale) ? locale : 'en'
+    if (!msFormatterCache.has(lang)) {
+        msFormatterCache.set(lang, createMs({ language: lang }))
+    }
+    return msFormatterCache.get(lang)
 }
 
-// Solar events
-const solarEvents = [
+// Solar events (immutable defaults; per-node localized copies are created via createLocaleData)
+const DEFAULT_SOLAR_EVENTS = [
     { title: 'Night End', value: 'nightEnd' },
     { title: 'Nautical Dawn', value: 'nauticalDawn' },
     { title: 'Civil Dawn', value: 'civilDawn' },
@@ -70,9 +73,9 @@ const solarEvents = [
     { title: 'Nadir', value: 'nadir' }
 ]
 
-const PERMITTED_SOLAR_EVENTS = solarEvents.map(event => event.value)
+const PERMITTED_SOLAR_EVENTS = DEFAULT_SOLAR_EVENTS.map(event => event.value)
 
-const daysOfWeek = [
+const DEFAULT_DAYS_OF_WEEK = [
     { title: 'Sunday', value: 'sunday', short: 'Sun' },
     { title: 'Monday', value: 'monday', short: 'Mon' },
     { title: 'Tuesday', value: 'tuesday', short: 'Tue' },
@@ -82,7 +85,7 @@ const daysOfWeek = [
     { title: 'Saturday', value: 'saturday', short: 'Sat' }
 ]
 
-const allDaysOfWeek = daysOfWeek.map(day => day.value)
+const allDaysOfWeek = DEFAULT_DAYS_OF_WEEK.map(day => day.value)
 
 const months = [
     { title: 'January', value: 'january' },
@@ -101,94 +104,87 @@ const months = [
 
 const allMonths = months.map(month => month.value)
 
-function getMaxDaysInMonth (monthName) {
-    const month = months.indexOf(monthName) + 1
-    if (month === 0) {
+function getMaxDaysInMonth (monthInput) {
+    let month = 0
+    if (typeof monthInput === 'number' && Number.isInteger(monthInput)) {
+        month = monthInput
+    } else if (typeof monthInput === 'string') {
+        const idx = allMonths.indexOf(monthInput.toLowerCase())
+        if (idx >= 0) month = idx + 1
+    }
+    if (month < 1 || month > 12) {
         return 0
     }
     return month === 2 ? 29 : new Date(2024, month, 0).getDate()
 }
 
+const DEFAULT_LOCALE_DATA = {
+    locale: 'en',
+    solarEvents: DEFAULT_SOLAR_EVENTS,
+    daysOfWeek: DEFAULT_DAYS_OF_WEEK,
+    futureTemplate: 'in {time}',
+    pastTemplate: '{time} ago',
+    never: 'Never',
+    lessThanASecond: 'Less than a second'
+}
+
 /**
  * Abbreviates the day names in a given description string.
  *
- * This function replaces full day names (e.g., "Monday") in the input
- * description with their corresponding short forms (e.g., "Mon") using
- * a predefined mapping of days of the week.
- *
  * @param {string} description - The input string containing full day names.
+ * @param {Object} [localeData=DEFAULT_LOCALE_DATA] - Per-node localized data.
  * @returns {string} - The modified string with abbreviated day names.
  */
-const abbreviateDays = (description) => {
+const abbreviateDays = (description, localeData = DEFAULT_LOCALE_DATA) => {
     if (!description) return ''
+    const days = localeData.daysOfWeek || DEFAULT_DAYS_OF_WEEK
 
     // Create a mapping from title to short
-    const dayMapping = daysOfWeek.reduce((acc, day) => {
+    const dayMapping = days.reduce((acc, day) => {
         acc[day.title.toLowerCase()] = day.short // Store lowercase keys
         return acc
     }, {})
 
     return description.replace(
-        new RegExp(`\\b(${daysOfWeek.map(day => day.title).join('|')})\\b`, 'gi'), // Add 'i' flag for case-insensitivity
+        new RegExp(`\\b(${days.map(day => day.title).join('|')})\\b`, 'gi'), // Add 'i' flag for case-insensitivity
         (day) => dayMapping[day.toLowerCase()] || day // Normalize day to lowercase
     )
 }
 
-// localized strings
-let futureTemplate = 'in {time}'
-let pastTemplate = '{time} ago'
-let never = 'Never'
-let lessThanASecond = 'Less than a second'
-
 /**
- * Converts a given time in milliseconds to a human-readable format indicating
- * how long ago the time was. If the input is not provided, defaults to 0.
- * Utilizes the `enhancedMs` function to format the milliseconds and replaces
- * any negative signs with an empty string. The formatted time is then inserted
- * into the `pastTemplate` string.
+ * Formats a millisecond duration as a relative past or future string.
  *
- * @param {number} ms - The time in milliseconds to be converted.
- * @returns {string} A string representing the time in a human-readable format.
+ * @param {number} ms - Duration in milliseconds.
+ * @param {boolean} isFuture - True for future wording, false for past wording.
+ * @param {Object} [localeData=DEFAULT_LOCALE_DATA] - Per-node localized data.
+ * @returns {string} Formatted relative time string.
  */
-function pastMs (ms) {
+function formatRelativeMs (ms, isFuture, localeData = DEFAULT_LOCALE_DATA) {
     if (!ms) ms = 0
     let formatted
     if (ms < 1000) {
-        formatted = lessThanASecond
+        formatted = localeData.lessThanASecond || DEFAULT_LOCALE_DATA.lessThanASecond
     } else {
-        // Otherwise, format normally
-        formatted = enhancedMs(ms)
+        const formatter = getMsFormatter(localeData.locale)
+        formatted = formatter(ms)
     }
 
     if (formatted && formatted.indexOf('-') >= 0) {
         formatted = formatted.replace(/-/g, '')
     }
 
-    return pastTemplate.replace('{time}', formatted)
+    const template = isFuture
+        ? (localeData.futureTemplate || DEFAULT_LOCALE_DATA.futureTemplate)
+        : (localeData.pastTemplate || DEFAULT_LOCALE_DATA.pastTemplate)
+    return template.replace('{time}', formatted)
 }
 
-/**
- * Generates a future time string by replacing the placeholder in the futureTemplate
- * with the enhanced milliseconds value.
- *
- * @param {number} ms - The number of milliseconds to be enhanced and formatted.
- * @returns {string} A formatted string indicating the future time.
- */
-function futureMs (ms) {
-    if (!ms) ms = 0
-    let formatted
-    if (ms < 1000) {
-        formatted = lessThanASecond
-    } else {
-        // Otherwise, format normally
-        formatted = enhancedMs(ms)
-    }
+function pastMs (ms, localeData = DEFAULT_LOCALE_DATA) {
+    return formatRelativeMs(ms, false, localeData)
+}
 
-    if (formatted && formatted.indexOf('-') >= 0) {
-        formatted = formatted.replace(/-/g, '')
-    }
-
-    return futureTemplate.replace('{time}', formatted)
+function futureMs (ms, localeData = DEFAULT_LOCALE_DATA) {
+    return formatRelativeMs(ms, true, localeData)
 }
 
 // accepted commands using topic as the command & (in compatible cases, the payload is the schedule name)
@@ -239,108 +235,114 @@ addExtendedControlTopics('remove')
 addExtendedControlTopics('delete')
 addExtendedControlTopics('debug')
 
+const UPDATE_CHECK_TTL_MS = 60 * 60 * 1000
+const updateCheckCache = new Map()
+
 /**
  * Checks for updates of a specified npm package by comparing the current version
  * with the latest version available on the npm registry.
- * The reason for this is to push updates to the user ASAP while were still in beta.
  *
  * @param {string} currentVersion - The current version of the package.
  * @param {string} packageName - The name of the package to check for updates.
  * @param {function} callback - A callback function that receives an object containing
- *                              the update status, current version, and latest version.
+ *                              the update status, current version, and latest version, or null on failure.
  */
-function checkForUpdate (currentVersion, packageName, callback) {
-    exec(`npm view ${packageName} version`, (error, stdout) => {
-        if (error) {
-            console.error('Error fetching version:', error)
+async function checkForUpdate (currentVersion, packageName, callback) {
+    const cacheKey = `${packageName}@${currentVersion}`
+    const cached = updateCheckCache.get(cacheKey)
+    if (cached && (Date.now() - cached.timestamp) < UPDATE_CHECK_TTL_MS) {
+        callback(cached.result)
+        return
+    }
+
+    try {
+        const url = `https://registry.npmjs.org/${encodeURIComponent(packageName)}/latest`
+        const response = await globalThis.fetch(url, {
+            signal: globalThis.AbortSignal.timeout(5000),
+            headers: { Accept: 'application/json' }
+        })
+        if (!response.ok) {
             callback(null)
             return
         }
-
-        const latestVersion = stdout.trim()
-
+        const data = await response.json()
+        const latestVersion = typeof data?.version === 'string' ? data.version.trim() : null
+        if (!latestVersion || !semver.valid(latestVersion)) {
+            callback(null)
+            return
+        }
         const isUpdateAvailable = semver.lt(currentVersion, latestVersion)
-
-        callback({
+        const result = {
             isUpdateAvailable,
             currentVersion,
             latestVersion
-        })
-    })
+        }
+        updateCheckCache.set(cacheKey, { timestamp: Date.now(), result })
+        callback(result)
+    } catch (error) {
+        callback(null)
+    }
 }
 
 /**
- * Applies localized names to solar events by updating their titles.
- *
- * This function iterates over the predefined list of solar events and attempts
- * to retrieve a localized title for each event using the provided RED object.
- * If a localized title is found, it updates the event's title with the localized
- * version. The localization keys are constructed using the event's value.
+ * Resolves a localized string from RED._, falling back if the key is returned verbatim or empty.
+ */
+function resolveLocalizedString (RED, key, fallback) {
+    const translated = RED._(key)
+    if (translated && translated !== key) {
+        return translated
+    }
+    return fallback
+}
+
+/**
+ * Creates an isolated per-node localeData object without mutating shared module-level constants.
  *
  * @param {Object} RED - The RED object used for retrieving localized strings.
+ * @param {string} locale - Node locale code.
+ * @returns {Object} Isolated localeData object.
  */
-function applyLocalizedSolarEventNames (RED) {
-    solarEvents.forEach(event => {
-        // Get the localized title string for this event value.
-        const localizedTitle = RED._('ui-scheduler.solarEvents.' + event.value)
-        // Only update if a localized title is found (i.e. it isn't null or falsy)
-        if (localizedTitle) {
-            event.title = localizedTitle
+function createLocaleData (RED, locale = 'en') {
+    const solarEvents = DEFAULT_SOLAR_EVENTS.map(event => ({
+        value: event.value,
+        title: resolveLocalizedString(RED, 'ui-scheduler.solarEvents.' + event.value, event.title)
+    }))
+
+    const daysOfWeek = DEFAULT_DAYS_OF_WEEK.map(day => {
+        const title = resolveLocalizedString(RED, 'ui-scheduler.days.' + day.value, day.title)
+        const shortKey = 'ui-scheduler.days.' + day.value + '.short'
+        const localizedShort = RED._(shortKey)
+        const short = (localizedShort && localizedShort !== shortKey)
+            ? localizedShort
+            : title.substring(0, 3)
+        return {
+            value: day.value,
+            title,
+            short
         }
     })
-}
 
-/**
- * Localizes the day names and their abbreviations in the `daysOfWeek` array.
- *
- * This function iterates over each day in the `daysOfWeek` array and updates
- * the `title` and `short` properties with their localized equivalents using
- * the provided `RED` object. If a localized short form is not available, it
- * defaults to the first three letters of the localized title.
- *
- * @param {Object} RED - The localization object used to retrieve localized strings.
- */
-function applyLocalizedDayNames (RED) {
-    daysOfWeek.forEach(day => {
-        // Get the localized title for this day.
-        const localizedTitle = RED._('ui-scheduler.days.' + day.value)
-        if (localizedTitle) {
-            day.title = localizedTitle
-        }
-
-        // Get the localized short value for this day.
-        const localizedShort = RED._('ui-scheduler.days.' + day.value + '.short')
-        if (localizedShort && localizedShort !== 'ui-scheduler.days.' + day.value + '.short') {
-            day.short = localizedShort
-        } else {
-            // Fall back to a three-letter abbreviation from the current title.
-            day.short = day.title.substring(0, 3)
-        }
-    })
-}
-
-/**
- * Localizes the text templates for future, past, and never time references
- * using the RED internationalization function. Updates the global variables
- * `futureTemplate`, `pastTemplate`, and `never` with localized strings.
- *
- * @param {Object} RED - The RED object providing internationalization support.
- */
-function applyLocalizedWords (RED) {
-    futureTemplate = RED._('ui-scheduler.label.future')
-    pastTemplate = RED._('ui-scheduler.label.past')
-    never = RED._('ui-scheduler.label.never')
-    lessThanASecond = RED._('ui-scheduler.label.lessThanASecond')
+    return {
+        locale: availableLocales.includes(locale) ? locale : 'en',
+        solarEvents,
+        daysOfWeek,
+        futureTemplate: resolveLocalizedString(RED, 'ui-scheduler.label.future', DEFAULT_LOCALE_DATA.futureTemplate),
+        pastTemplate: resolveLocalizedString(RED, 'ui-scheduler.label.past', DEFAULT_LOCALE_DATA.pastTemplate),
+        never: resolveLocalizedString(RED, 'ui-scheduler.label.never', DEFAULT_LOCALE_DATA.never),
+        lessThanASecond: resolveLocalizedString(RED, 'ui-scheduler.label.lessThanASecond', DEFAULT_LOCALE_DATA.lessThanASecond)
+    }
 }
 
 /**
  * Retrieves the title of a solar event based on the provided event key.
  *
  * @param {string} eventKey - The key representing the solar event.
+ * @param {Object} [localeData=DEFAULT_LOCALE_DATA] - Per-node localized data.
  * @returns {string} The title of the solar event if found, otherwise an empty string.
  */
-function getSolarEventName (eventKey) {
-    const eventObj = solarEvents.find(e => e.value === eventKey)
+function getSolarEventName (eventKey, localeData = DEFAULT_LOCALE_DATA) {
+    const events = localeData.solarEvents || DEFAULT_SOLAR_EVENTS
+    const eventObj = events.find(e => e.value === eventKey)
     return eventObj ? eventObj.title : ''
 }
 
@@ -348,15 +350,18 @@ function getSolarEventName (eventKey) {
  * Retrieves the title of a day given its key.
  *
  * @param {string} dayKey - The key representing the day of the week.
+ * @param {Object} [localeData=DEFAULT_LOCALE_DATA] - Per-node localized data.
  * @returns {string} The title of the day if found, otherwise an empty string.
  */
-function getDayName (dayKey) {
-    const dayObj = daysOfWeek.find(d => d.value === dayKey)
+function getDayName (dayKey, localeData = DEFAULT_LOCALE_DATA) {
+    const days = localeData.daysOfWeek || DEFAULT_DAYS_OF_WEEK
+    const dayObj = days.find(d => d.value === dayKey)
     return dayObj ? dayObj.title : ''
 }
 
-function getDayAbbreviation (dayKey) {
-    const dayObj = daysOfWeek.find(d => d.value === dayKey)
+function getDayAbbreviation (dayKey, localeData = DEFAULT_LOCALE_DATA) {
+    const days = localeData.daysOfWeek || DEFAULT_DAYS_OF_WEEK
+    const dayObj = days.find(d => d.value === dayKey)
     return dayObj ? dayObj.short : ''
 }
 
@@ -380,12 +385,13 @@ const humanizeCron = function (expression, locale, use24HourFormat = true) {
  * Maps a solar event identifier to its corresponding title or vice versa.
  *
  * @param {string} event - The solar event identifier or title to map.
- * @param {boolean} [toTitle=true] - Determines the mapping direction. If true, maps from identifier to title;
- *                                   if false, maps from title to identifier.
- * @returns {string} - The mapped solar event title or identifier. Returns the input if no match is found.
+ * @param {boolean} [toTitle=true] - Determines the mapping direction.
+ * @param {Object} [localeData=DEFAULT_LOCALE_DATA] - Per-node localized data.
+ * @returns {string} - The mapped solar event title or identifier.
  */
-function mapSolarEvent (event, toTitle = true) {
-    const found = solarEvents.find(e => toTitle ? e.value === event : e.title === event)
+function mapSolarEvent (event, toTitle = true, localeData = DEFAULT_LOCALE_DATA) {
+    const events = localeData.solarEvents || DEFAULT_SOLAR_EVENTS
+    const found = events.find(e => toTitle ? e.value === event : e.title === event)
     return found ? (toTitle ? found.title : found.value) : event
 }
 
@@ -470,7 +476,7 @@ function validateOpt (opt, permitDefaults = true) {
         opt.payload = ((opt.payload === null || opt.payload === '') && opt.payloadType === 'str') ? '' : opt.payload
         opt.payload = ((opt.payload === null || opt.payload === '') && opt.payloadType === 'bool') ? false : opt.payload
     }
-    if (!opt.payloadType === 'default' && opt.payload === null) {
+    if (opt.payloadType !== 'default' && opt.payload === null) {
         throw new Error(`Schedule '${opt.name}' - payload property missing`)
     }
     const okTypes = ['default', 'flow', 'global', 'str', 'num', 'bool', 'json', 'jsonata', 'bin', 'date', 'env', 'custom']
@@ -548,7 +554,8 @@ function getCurrentTimezone (node) {
 function _describeExpression (expression, expressionType, timeZone, offset, solarType, solarEvents, time, opts, use24HourFormat = true, locale = null) {
     const now = time ? new Date(time) : new Date()
     opts = opts || {}
-    let result = { description: undefined, nextDate: undefined, nextDescription: undefined, prettyNext: 'Never' }
+    const localeData = opts.localeData || DEFAULT_LOCALE_DATA
+    let result = { description: undefined, nextDate: undefined, nextDescription: undefined, prettyNext: localeData.never || 'Never' }
     const cronOpts = timeZone ? { timezone: timeZone } : undefined
     let ds = null
     let dsOk = false
@@ -625,15 +632,15 @@ function _describeExpression (expression, expressionType, timeZone, offset, sola
             const ms = result.nextDate.valueOf() - now.valueOf()
             const msLast = result.previousDate ? now.valueOf() - result.previousDate.valueOf() : 0
 
-            result.prettyNext = (result.nextEvent ? getSolarEventName(result.nextEvent) + ' ' : '') + futureMs(ms)
-            result.prettyPrevious = msLast > 0 ? (result.lastEvent ? getSolarEventName(result.lastEvent) + ' ' : '') + pastMs(msLast) : never
+            result.prettyNext = (result.nextEvent ? getSolarEventName(result.nextEvent, localeData) + ' ' : '') + futureMs(ms, localeData)
+            result.prettyPrevious = msLast > 0 ? (result.lastEvent ? getSolarEventName(result.lastEvent, localeData) + ' ' : '') + pastMs(msLast, localeData) : localeData.never
             if (expressionType === 'solar') {
                 if (solarType === 'all') {
                     result.description = 'All Solar Events'
                 } else {
                     const solarEventsArray = solarEvents.split(',')
-                    const events = solarEventsArray.map(event => getSolarEventName(event)).join(', ')
-                    result.description = events + ((opts.solarDays && opts.solarDays.length) ? ', ' + opts.solarDays.map(day => getDayAbbreviation(day)).join(', ') : '')
+                    const events = solarEventsArray.map(event => getSolarEventName(event, localeData)).join(', ')
+                    result.description = events + ((opts.solarDays && opts.solarDays.length) ? ', ' + opts.solarDays.map(day => getDayAbbreviation(day, localeData)).join(', ') : '')
                 }
             } else {
                 if (count === 1) {
@@ -655,7 +662,7 @@ function _describeExpression (expression, expressionType, timeZone, offset, sola
         const previous = ex.previousDate(nowPlus, false)
         if (next) {
             const ms = next.valueOf() - now.valueOf()
-            result.prettyNext = (result.nextEvent ? getSolarEventName(result.nextEvent) + ' ' : '') + futureMs(ms)
+            result.prettyNext = (result.nextEvent ? getSolarEventName(result.nextEvent, localeData) + ' ' : '') + futureMs(ms, localeData)
         }
         try {
             result.nextDates = ex.nextNDates(now, 5)
@@ -664,7 +671,7 @@ function _describeExpression (expression, expressionType, timeZone, offset, sola
         }
         if (previous) {
             const msLast = now.valueOf() - previous.valueOf()
-            result.prettyPrevious = pastMs(msLast)
+            result.prettyPrevious = pastMs(msLast, localeData)
             try {
                 result.prevDates = ex.previousNDates(nowPlus, 5)
             } catch (error) {
@@ -1573,6 +1580,7 @@ function getTaskStatus (node, task, opts, getNextDates = false) {
     opts.defaultLocationType = node.defaultLocationType
     opts.solarDays = task.node_opt?.solarDays || null
     opts.date = task.node_opt?.date || null
+    opts.localeData = node.localeData || DEFAULT_LOCALE_DATA
     const sol = task.node_expressionType === 'solar'
     const exp = sol ? task.node_location : task.node_expression
     const h = _describeExpression(exp, task.node_expressionType, node.timeZone, task.node_offset, task.node_solarType, task.node_solarEvents, opts.date, opts, node.use24HourFormat, node.locale)
@@ -1662,7 +1670,7 @@ function updateScheduleNextStatus (node, schedule, getNextDates = true, run = fa
         let finalLastDescription = lastDescription || 'Never'
 
         if (task.node_expressionType === 'solar') {
-            const mapDescription = (description) => description.split(' ').map(word => PERMITTED_SOLAR_EVENTS.includes(word) ? getSolarEventName(word) : word).join(' ')
+            const mapDescription = (description) => description.split(' ').map(word => PERMITTED_SOLAR_EVENTS.includes(word) ? getSolarEventName(word, node.localeData) : word).join(' ')
 
             finalNextDescription = mapDescription(finalNextDescription)
             finalLastDescription = mapDescription(finalLastDescription)
@@ -1683,7 +1691,7 @@ function updateScheduleNextStatus (node, schedule, getNextDates = true, run = fa
                 : primaryTaskStatus.nextDate
 
             calculatedDuration = calculateDuration(startUTC, endTaskStatus.nextDate)
-            calculatedDurationPretty = enhancedMs(calculatedDuration)
+            calculatedDurationPretty = getMsFormatter(node.locale)(calculatedDuration)
             schedule.calculatedDuration = calculatedDuration
             schedule.calculatedDurationPretty = calculatedDurationPretty
         }
@@ -1732,7 +1740,7 @@ function getScheduleStatus (node, schedule, getNextDates = true) {
         let finalLastDescription = lastDescription || 'Never'
 
         if (task.node_expressionType === 'solar') {
-            const mapDescription = (description) => description.split(' ').map(word => PERMITTED_SOLAR_EVENTS.includes(word) ? getSolarEventName(word) : word).join(' ')
+            const mapDescription = (description) => description.split(' ').map(word => PERMITTED_SOLAR_EVENTS.includes(word) ? getSolarEventName(word, node.localeData) : word).join(' ')
 
             finalNextDescription = mapDescription(finalNextDescription)
             finalLastDescription = mapDescription(finalLastDescription)
@@ -1765,7 +1773,7 @@ function getScheduleStatus (node, schedule, getNextDates = true) {
                 : primaryTaskStatus.nextDate
 
             calculatedDuration = calculateDuration(startUTC, endTaskStatus.nextDate)
-            calculatedDurationPretty = enhancedMs(calculatedDuration)
+            calculatedDurationPretty = getMsFormatter(node.locale)(calculatedDuration)
         }
 
         return {
@@ -1804,19 +1812,19 @@ function getScheduleStatus (node, schedule, getNextDates = true) {
     }
 }
 
-let userDir = ''
-let persistPath = ''
-let FSAvailable = false
-let contextAvailable = false
 const schedulerDir = 'schedulerdata'
 
 module.exports = function (RED) {
+    let userDir = ''
+    let persistPath = ''
+    let FSAvailable = false
+    let hasContextStores = false
     const STORE_NAMES = getStoreNames()
     // when running tests, RED.settings.userDir & RED.settings.settingsFile (amongst others) are undefined
     const testMode = typeof RED.settings.userDir === 'undefined' && typeof RED.settings.settingsFile === 'undefined'
     if (testMode) {
         FSAvailable = false
-        contextAvailable = false
+        hasContextStores = false
     } else {
         userDir = RED.settings.userDir || ''
         persistPath = path.join(userDir, schedulerDir)
@@ -1831,7 +1839,7 @@ module.exports = function (RED) {
                 FSAvailable = false
             }
         }
-        contextAvailable = STORE_NAMES.length > 2 // 1st 2 are 'none' and 'local_file_system', any others are context stores
+        hasContextStores = STORE_NAMES.length > 2 // 1st 2 are 'none' and 'local_file_system', any others are context stores
     }
 
     // #region Node-RED
@@ -1839,19 +1847,16 @@ module.exports = function (RED) {
         RED.nodes.createNode(this, config)
         const node = this
         const group = RED.nodes.getNode(config.group)
+        if (!group) {
+            node.error('No group configured')
+            return
+        }
         const base = group.getBase()
 
         // set locale
         config.locale = setLocale(config, RED.settings.lang)
         node.locale = config.locale
-
-        // init milliseconds formatter for locale
-        initializeMs(node.locale)
-
-        // apply localized words
-        applyLocalizedSolarEventNames(RED)
-        applyLocalizedDayNames(RED)
-        applyLocalizedWords(RED)
+        node.localeData = createLocaleData(RED, node.locale)
 
         node.payloadType = config.payloadType || config.type || 'default'
         // delete config.type
@@ -1876,6 +1881,12 @@ module.exports = function (RED) {
         node.queuedSerialisationRequest = null
         node.serialisationRequestBusy = null
         node.postponeSerialisation = true
+        node.serialisationTimer = null
+        node.startupStatusTimer = null
+        node.doneStatusTimer = null
+        node.sendStateTask = null
+        node.closing = false
+        node.contextAvailable = hasContextStores
 
         // set ui option defaults
         config.uiOptionTime = config.uiOptionTime ?? true
@@ -1893,27 +1904,17 @@ module.exports = function (RED) {
         config.uiOptionCustomOutput = config.uiOptionCustomOutput ?? true
         config.uiOptionNewTimePicker = config.uiOptionNewTimePicker ?? false
 
-        checkForUpdate(version, packageName, (result) => {
-            if (result) {
-                node.updateAvailable = config.updateAvailable = result.updateAvailable
-                node.currentVersion = config.currentVersion = result.currentVersion
-                node.latestVersion = config.latestVersion = result.latestVersion
-                const m = { payload: { updateResult: { ...result } } }
-                base.emit('msg-input:' + node.id, m, node)
-            } else {
-                console.log('Failed to check for updates.')
-            }
-        })
-
-        setInterval(async function () {
-            if (node.serialisationRequestBusy) return
-            if (node.queuedSerialisationRequest) {
-                node.serialisationRequestBusy = node.queuedSerialisationRequest
-                await serialise()
-                node.queuedSerialisationRequest = null
-                node.serialisationRequestBusy = null
-            }
-        }, 2500) // 2.5 seconds
+        if (!testMode) {
+            checkForUpdate(version, packageName, (result) => {
+                if (result) {
+                    node.updateAvailable = config.updateAvailable = result.isUpdateAvailable
+                    node.currentVersion = config.currentVersion = result.currentVersion
+                    node.latestVersion = config.latestVersion = result.latestVersion
+                    const m = { payload: { updateResult: { ...result } } }
+                    base.emit('msg-input:' + node.id, m, node)
+                }
+            })
+        }
 
         const hasStoreNameProperty = Object.prototype.hasOwnProperty.call(config, 'storeName') && typeof config.storeName === 'string'
         if (hasStoreNameProperty) {
@@ -1926,7 +1927,7 @@ module.exports = function (RED) {
 
         if (node.storeName && node.storeName !== 'local_file_system' && STORE_NAMES.indexOf(node.storeName) < 0) {
             node.warn(`Invalid store name specified '${node.storeName}' - state will not be persisted for this node`)
-            contextAvailable = false
+            node.contextAvailable = false
         }
 
         if (config.commandResponseMsgOutput === 'output2') {
@@ -1951,18 +1952,6 @@ module.exports = function (RED) {
             }
         }, 1000)
 
-        const setProperty = function (msg, field, value) {
-            const set = (obj, path, val) => {
-                const keys = path.split('.')
-                const lastKey = keys.pop()
-                // eslint-disable-next-line no-return-assign
-                const lastObj = keys.reduce((obj, key) =>
-                    obj[key] = obj[key] || {},
-                obj)
-                lastObj[lastKey] = val
-            }
-            set(msg, field, value)
-        }
         const updateNodeNextInfo = (node, now) => {
             const { schedule, type } = getNextScheduleTask(node)
             if (schedule && type) {
@@ -1981,7 +1970,7 @@ module.exports = function (RED) {
             applyOptionDefaults(node, cmd) // Ensuring defaults are applied
             const description = _describeExpression(
                 cmd.location, cmd.expressionType, cmd.timeZone || node.timeZone, cmd.offset,
-                cmd.solarType, cmd.solarEvents, cmd.time, cmd, node.use24HourFormat, node.locale
+                cmd.solarType, cmd.solarEvents, cmd.time, { ...cmd, localeData: node.localeData }, node.use24HourFormat, node.locale
             )
 
             return description
@@ -1997,7 +1986,7 @@ module.exports = function (RED) {
                 cmd.solarType,
                 cmd.solarEvents,
                 cmd.time,
-                cmd,
+                { ...cmd, localeData: node.localeData },
                 node.use24HourFormat, node.locale
             )
 
@@ -2096,9 +2085,15 @@ module.exports = function (RED) {
             const msTillNext = next - now
             if (msTillNext > 5000) {
                 node.statusUpdatePending = true
-                setTimeout(function () {
-                    node.statusUpdatePending = false
-                    updateNextStatus(node, true)
+                if (node.doneStatusTimer) {
+                    clearTimeout(node.doneStatusTimer)
+                }
+                node.doneStatusTimer = setTimeout(function () {
+                    node.doneStatusTimer = null
+                    if (!node.closing) {
+                        node.statusUpdatePending = false
+                        updateNextStatus(node, true)
+                    }
                 }, 4000)
             }
         }
@@ -2154,12 +2149,12 @@ module.exports = function (RED) {
                     } else {
                         pl = await evaluateNodeProperty(task.node_payload, task.node_payloadType, node, msg)
                     }
-                    setProperty(msg, node.outputField, pl)
+                    RED.util.setMessageProperty(msg, node.outputField, pl, true)
                     node.send(generateSendMsg(node, msg, taskType, index))
                     if (!intervalTrigger) { updateDoneStatus(node, task) }
                 } else {
                     const res = await evaluateNodeProperty(task.node_payload, task.node_payloadType, node, msg)
-                    setProperty(msg, node.outputField, res)
+                    RED.util.setMessageProperty(msg, node.outputField, res, true)
                     node.send(generateSendMsg(node, msg, taskType, index))
                     if (!intervalTrigger) { updateDoneStatus(node, task) }
                 }
@@ -2219,7 +2214,6 @@ module.exports = function (RED) {
         }
 
         (async function () {
-            let sendStateTask = null
             try {
                 node.status({})
                 node.nextDate = null
@@ -2276,18 +2270,22 @@ module.exports = function (RED) {
 
                 // now load dynamic schedules from file
                 await deserialise()
+                if (node.closing) return
 
-                setTimeout(() => {
-                    updateNextStatus(node, true)
+                node.startupStatusTimer = setTimeout(() => {
+                    node.startupStatusTimer = null
+                    if (!node.closing) {
+                        updateNextStatus(node, true)
+                    }
                 }, 200)
                 if (node.sendActiveState || node.sendInactiveState) {
                     const seconds = Number(node.sendStateInterval) || 60
                     const expression = cronosjs.CronosExpression.parse(`*/${seconds} * * * * *`)
-                    if (sendStateTask) {
-                        _deleteTask(sendStateTask)
+                    if (node.sendStateTask) {
+                        _deleteTask(node.sendStateTask)
                     }
-                    sendStateTask = new cronosjs.CronosTask(expression)
-                    sendStateTask
+                    node.sendStateTask = new cronosjs.CronosTask(expression)
+                    node.sendStateTask
                         .on('run', (timestamp) => {
                             sendTopicMsg(node, timestamp)
                         })
@@ -2297,12 +2295,14 @@ module.exports = function (RED) {
                 // send initial status
                 sendTopicMsg(node, Date.now())
 
-                const data = { ...config }
-                data.schedules = getUiSchedules(node)
-                data.id = node.id
-                data.version = version
-                data.timeZone = config.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone
-                analytics(data, 'AKfycbyl1LXSmMQlJRXZ9cDt9PeeUUS34QeYHD2MdGDaw_X-4aXOlH3UCeYMXeBzO0HKN8wt')
+                if (!testMode) {
+                    const data = { ...config }
+                    data.schedules = getUiSchedules(node)
+                    data.id = node.id
+                    data.version = version
+                    data.timeZone = config.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone
+                    analytics(data, 'AKfycbyl1LXSmMQlJRXZ9cDt9PeeUUS34QeYHD2MdGDaw_X-4aXOlH3UCeYMXeBzO0HKN8wt')
+                }
                 node.postponeSerialisation = false
             } catch (err) {
                 if (node.schedules) {
@@ -2315,13 +2315,25 @@ module.exports = function (RED) {
         })()
 
         node.on('close', async function (done) {
-            // try {
-            //     await serialise()
-            // } catch (error) {
-            //     node.error(error)
-            // }
+            node.closing = true
             node.postponeSerialisation = true
-            deleteAllTasksFromSchedules(this)
+            if (node.serialisationTimer) {
+                clearTimeout(node.serialisationTimer)
+                node.serialisationTimer = null
+            }
+            if (node.startupStatusTimer) {
+                clearTimeout(node.startupStatusTimer)
+                node.startupStatusTimer = null
+            }
+            if (node.doneStatusTimer) {
+                clearTimeout(node.doneStatusTimer)
+                node.doneStatusTimer = null
+            }
+            if (node.sendStateTask) {
+                _deleteTask(node.sendStateTask)
+                node.sendStateTask = null
+            }
+            deleteAllTasksFromSchedules(node)
             if (clockMonitor) clearInterval(clockMonitor)
             if (done && typeof done === 'function') done()
         })
@@ -2456,7 +2468,7 @@ module.exports = function (RED) {
                     {
                         const exp = (cmd.expressionType === 'solar') ? cmd.location : cmd.expression
                         applyOptionDefaults(node, cmd)
-                        newMsg.payload.result = _describeExpression(exp, cmd.expressionType, cmd.timeZone || node.timeZone, cmd.offset, cmd.solarType, cmd.solarEvents, cmd.time, { includeSolarStateOffset: true, locationType: node.node_locationType }, node.use24HourFormat, node.locale)
+                        newMsg.payload.result = _describeExpression(exp, cmd.expressionType, cmd.timeZone || node.timeZone, cmd.offset, cmd.solarType, cmd.solarEvents, cmd.time, { includeSolarStateOffset: true, locationType: node.node_locationType, localeData: node.localeData }, node.use24HourFormat, node.locale)
                         // sendCommandResponse(newMsg)
                         return cmdResponse(newMsg)
                     }
@@ -3661,12 +3673,40 @@ module.exports = function (RED) {
             return task
         }
 
+        function scheduleSerialisationFlush () {
+            if (node.closing || node.postponeSerialisation) return
+            if (node.serialisationTimer) {
+                clearTimeout(node.serialisationTimer)
+            }
+            node.serialisationTimer = setTimeout(async () => {
+                node.serialisationTimer = null
+                if (node.closing || node.postponeSerialisation) return
+                if (node.serialisationRequestBusy) {
+                    node.queuedSerialisationRequest = Date.now()
+                    return
+                }
+                node.serialisationRequestBusy = Date.now()
+                node.queuedSerialisationRequest = null
+                try {
+                    await serialise()
+                } finally {
+                    node.serialisationRequestBusy = null
+                    if (node.queuedSerialisationRequest && !node.closing && !node.postponeSerialisation) {
+                        scheduleSerialisationFlush()
+                    }
+                }
+            }, 500)
+        }
+
         function requestSerialisation () {
-            if (node.serialisationRequestBusy || node.postponeSerialisation) {
+            if (node.closing || node.postponeSerialisation) {
                 return
             }
 
             node.queuedSerialisationRequest = Date.now()
+            if (!node.serialisationRequestBusy) {
+                scheduleSerialisationFlush()
+            }
         }
 
         async function serialise () {
@@ -3692,14 +3732,16 @@ module.exports = function (RED) {
                     try {
                         filePath = getPersistFilePath()
                         const fileData = JSON.stringify(scheduleStates)
-                        fs.writeFileSync(filePath, fileData)
+                        const tmpPath = `${filePath}.tmp`
+                        await fs.promises.writeFile(tmpPath, fileData, 'utf8')
+                        await fs.promises.rename(tmpPath, filePath)
                     } catch (err) {
                         node.error(`An error occurred while writing state to file '${filePath}' - (${err.message})`)
                     }
                 } else {
                     const contextKey = 'state'
                     const storeName = node.storeName || 'default'
-                    if (!contextAvailable || STORE_NAMES.indexOf(storeName) === -1) {
+                    if (!node.contextAvailable || STORE_NAMES.indexOf(storeName) === -1) {
                         return
                     }
                     await contextSet(node.context(), contextKey, scheduleStates, storeName)
@@ -3911,21 +3953,24 @@ module.exports = function (RED) {
                 }
                 if (node.storeName === 'local_file_system') {
                     filePath = getPersistFilePath()
-                    if (fs.existsSync(filePath)) {
-                        const fileData = fs.readFileSync(filePath)
-
+                    try {
+                        const fileData = await fs.promises.readFile(filePath, 'utf8')
                         const data = JSON.parse(fileData)
                         const state = data?.state || data
                         await restoreState(state)
-                    } else {
-                        sendSchedules()
-                        RED.log.debug(`scheduler: no persistence data found for node '${node.id}'.`)
+                    } catch (readErr) {
+                        if (readErr.code === 'ENOENT') {
+                            sendSchedules()
+                            RED.log.debug(`scheduler: no persistence data found for node '${node.id}'.`)
+                        } else {
+                            throw readErr
+                        }
                     }
                 } else {
                     // use context
                     const storeName = node.storeName || 'default'
                     const contextKey = 'state'
-                    if (!contextAvailable || !STORE_NAMES.indexOf(storeName)) {
+                    if (!node.contextAvailable || STORE_NAMES.indexOf(storeName) === -1) {
                         sendSchedules()
                         return
                     }
@@ -4165,7 +4210,8 @@ module.exports = function (RED) {
                 }
                 case 'yearly': {
                     const [hour, minute] = schedule.time.split(':')
-                    startCronExpression = `0 ${minute} ${hour} ${schedule.days} ${schedule.month.substring(0, 3).toUpperCase()} *`
+                    const monthStr = typeof schedule.month === 'number' ? allMonths[schedule.month - 1] : schedule.month
+                    startCronExpression = `0 ${minute} ${hour} ${schedule.days} ${monthStr.substring(0, 3).toUpperCase()} *`
                     if (schedule.timespan !== 'time') {
                         removeEndTask(node, schedule.id)
                     }
@@ -4192,7 +4238,7 @@ module.exports = function (RED) {
                     } else {
                         description = generateDescription(node, startCmd).description
                     }
-                    schedule.description = abbreviateDays(description)
+                    schedule.description = abbreviateDays(description, node.localeData)
                     cmd = startCmd
                 } else {
                     console.error('Invalid startCronExpression', startCronExpression)
@@ -4267,7 +4313,7 @@ module.exports = function (RED) {
                         solarEventStart: schedule.solarEventStart
                     })
                     const description = generateDescription(node, timeCmd).description
-                    schedule.description = abbreviateDays(description)
+                    schedule.description = abbreviateDays(description, node.localeData)
                     cmd = timeCmd
                 }
             } else if (schedule.scheduleType === 'cron') {
@@ -4277,7 +4323,7 @@ module.exports = function (RED) {
                     // Use createCommand for a cron command.
                     const cronCmd = createCommand(schedule.startCronExpression, 'cron')
                     const description = generateDescription(node, cronCmd).description
-                    schedule.description = abbreviateDays(description)
+                    schedule.description = abbreviateDays(description, node.localeData)
                     cmd = cronCmd
                 } else {
                     console.error('Invalid startCronExpression', schedule.startCronExpression)
@@ -4308,7 +4354,7 @@ module.exports = function (RED) {
                 }
                 applyOptionDefaults(node, datesCmd)
                 const description = generateDescription(node, datesCmd).description
-                schedule.description = abbreviateDays(description)
+                schedule.description = abbreviateDays(description, node.localeData)
                 cmd = datesCmd
                 if (schedule.timespan === false) {
                     removeEndTask(node, schedule.id)
@@ -4481,26 +4527,27 @@ module.exports = function (RED) {
                     if (schedule.month === undefined || schedule.month === null) {
                         return { valid: false, message: RED._('ui-scheduler.error.monthRequiredForYearly') }
                     }
-                    let monthName
+                    let monthNumber
                     if (typeof schedule.month === 'string') {
-                        if (!months.includes(schedule.month)) {
+                        const normalizedMonth = schedule.month.toLowerCase()
+                        if (!allMonths.includes(normalizedMonth)) {
                             return { valid: false, message: RED._('ui-scheduler.error.invalidMonth') }
                         }
-                        monthName = months.indexOf(schedule.month) + 1
+                        monthNumber = allMonths.indexOf(normalizedMonth) + 1
                     } else if (typeof schedule.month === 'number') {
-                        if (schedule.month < 1 || schedule.month > 12) {
+                        if (!Number.isInteger(schedule.month) || schedule.month < 1 || schedule.month > 12) {
                             return { valid: false, message: RED._('ui-scheduler.error.invalidMonth') }
                         }
-                        monthName = schedule.month
+                        monthNumber = schedule.month
                     } else {
                         return { valid: false, message: RED._('ui-scheduler.error.invalidMonth') }
                     }
-                    const maxDays = getMaxDaysInMonth(monthName)
-                    if (schedule.days < 1 || schedule.days > maxDays) {
-                        return { valid: false, message: RED._('ui-scheduler.error.invalidDayForYearly', { max: maxDays }) }
-                    }
                     if (typeof schedule.days !== 'number') {
                         return { valid: false, message: RED._('ui-scheduler.error.dayNumberRequiredForYearly') }
+                    }
+                    const maxDays = getMaxDaysInMonth(monthNumber)
+                    if (schedule.days < 1 || schedule.days > maxDays) {
+                        return { valid: false, message: RED._('ui-scheduler.error.invalidDayForYearly', { max: maxDays }) }
                     }
                     const result = validateTimeTimespan(schedule, 'time or false for yearly')
                     if (!result.valid) return result
@@ -4566,7 +4613,8 @@ module.exports = function (RED) {
                     }
                 }
             } else if (schedule.scheduleType === 'cron') {
-                if (!schedule.cronValue || !isCronLike(schedule.cronValue)) {
+                const cronExpr = schedule.cronValue || schedule.startCronExpression
+                if (!cronExpr || !isCronLike(cronExpr)) {
                     return { valid: false, message: RED._('ui-scheduler.error.cronValidRequired') }
                 }
                 const result = validateDurationTimespan(schedule, 'ui-scheduler.error.cronDurationRequired')
@@ -4630,7 +4678,7 @@ module.exports = function (RED) {
                 }
 
                 if (schedule.period === 'yearly') {
-                    newSchedule.month = schedule.yearlyMonth
+                    newSchedule.month = schedule.month ?? schedule.yearlyMonth
                 } else if (schedule.period === 'minutes') {
                     newSchedule.minutesInterval = schedule.minutesInterval
                     if (schedule.timespan === 'duration') {
@@ -4676,7 +4724,7 @@ module.exports = function (RED) {
                     newSchedule.solarDays = schedule.solarDays
                 }
             } else if (schedule.scheduleType === 'cron') {
-                newSchedule.startCronExpression = schedule.cronValue
+                newSchedule.startCronExpression = schedule.cronValue || schedule.startCronExpression
                 if (schedule.timespan === 'duration') {
                     newSchedule.timespan = schedule.timespan
                     newSchedule.duration = schedule.duration
@@ -4968,13 +5016,13 @@ module.exports = function (RED) {
                     cmd.solarType,
                     cmd.solarEvents,
                     null,
-                    cmd,
+                    { ...cmd, localeData: node.localeData },
                     node.use24HourFormat, node.locale
                 )
 
                 // Replace day names with localized versions if a description exists
                 if (cronExpression.description) {
-                    cronExpression.description = abbreviateDays(cronExpression.description)
+                    cronExpression.description = abbreviateDays(cronExpression.description, node.localeData)
                 }
 
                 // Include the original expression in the response
@@ -5016,7 +5064,7 @@ module.exports = function (RED) {
                 } else if (msg.action === 'checkUpdate') {
                     checkForUpdate(version, packageName, (result) => {
                         if (result) {
-                            node.updateAvailable = config.updateAvailable = result.updateAvailable
+                            node.updateAvailable = config.updateAvailable = result.isUpdateAvailable
                             node.currentVersion = config.currentVersion = result.currentVersion
                             node.latestVersion = config.latestVersion = result.latestVersion
 
@@ -5025,8 +5073,6 @@ module.exports = function (RED) {
                                 m.silent = true
                             }
                             base.emit('msg-input:' + node.id, m, node)
-                        } else {
-                            console.log('Failed to check for updates.')
                         }
                     })
                 } else if (msg.action === 'exportSchedule') {
@@ -5269,7 +5315,7 @@ module.exports = function (RED) {
                     }
                 }
                 const exp = (opts.expressionType === 'solar') ? opts.location : opts.expression
-                const h = _describeExpression(exp, opts.expressionType, opts.timezone, opts.offset, opts.solarType, opts.solarEvents, null, { locationType: opts.locationType || opts.defaultLocationType, defaultLocationType: opts.defaultLocationType, defaultLocation: opts.defaultLocation })
+                const h = _describeExpression(exp, opts.expressionType, opts.timezone, opts.offset, opts.solarType, opts.solarEvents, null, { locationType: opts.locationType || opts.defaultLocationType, defaultLocationType: opts.defaultLocationType, defaultLocation: opts.defaultLocation, localeData: node ? node.localeData : DEFAULT_LOCALE_DATA })
                 let r = null
                 if (opts.expressionType === 'solar') {
                     const times = h.eventTimes && h.eventTimes.slice(1)
