@@ -1,16 +1,15 @@
 <template>
-    <v-container class="pa-0">
+    <div>
+        <div class="text-subtitle-2 font-weight-semibold mb-2">{{ t('cronSpecialCharsTitle') }}</div>
         <v-data-table
-            :headers="specialHeaders" hide-default-footer items-per-page="-1" :items="specialItems"
-            class="elevation-1"
-        >
-            <template #top>
-                <v-toolbar border color="navigation-background" rounded="lg">
-                    <v-toolbar-title>{{ t('cronSpecialCharsTitle') }}</v-toolbar-title>
-                </v-toolbar>
-            </template>
-        </v-data-table>
-    </v-container>
+            :headers="specialHeaders"
+            :items="specialItems"
+            density="compact"
+            hide-default-footer
+            items-per-page="-1"
+            class="bordered-card rounded-lg"
+        />
+    </div>
 </template>
 
 <script>
@@ -45,9 +44,3 @@ export default {
     }
 }
 </script>
-
-<style scoped>
-.v-data-table {
-    width: 100%;
-}
-</style>

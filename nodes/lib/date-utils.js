@@ -407,6 +407,46 @@ function isDateSequence (data) {
     }
 }
 
+function generateDayIntervalSequence (intervalDays, timeString, timeZone, anchorDateStr = null, pastCount = 5, futureCount = 10, now = new Date()) {
+    const interval = Number(intervalDays)
+    if (!Number.isInteger(interval) || interval < 1) {
+        throw new Error('Daily interval must be a positive integer.')
+    }
+
+    const [hour, minute] = String(timeString || '00:00').split(':').map(Number)
+    const tz = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    const nowTz = new TZDate(now, tz)
+
+    let anchorY = nowTz.getFullYear()
+    let anchorM = nowTz.getMonth() + 1
+    let anchorD = nowTz.getDate()
+    if (typeof anchorDateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(anchorDateStr)) {
+        const parts = anchorDateStr.split('-').map(Number)
+        anchorY = parts[0]
+        anchorM = parts[1]
+        anchorD = parts[2]
+    }
+
+    const buildOccurrence = (k) => new TZDate(anchorY, anchorM - 1, anchorD + k * interval, hour, minute, 0, tz)
+
+    const nowDayUtc = Math.floor(Date.UTC(nowTz.getFullYear(), nowTz.getMonth(), nowTz.getDate()) / 86400000)
+    const anchorDayUtc = Math.floor(Date.UTC(anchorY, anchorM - 1, anchorD) / 86400000)
+    let k = Math.floor((nowDayUtc - anchorDayUtc) / interval)
+
+    while (buildOccurrence(k) <= now) {
+        k++
+    }
+    while (buildOccurrence(k - 1) > now) {
+        k--
+    }
+
+    const allOccurrences = []
+    for (let i = k - pastCount; i < k + futureCount; i++) {
+        allOccurrences.push(buildOccurrence(i))
+    }
+    return allOccurrences.map(d => new Date(d.getTime()).toISOString()).join(', ')
+}
+
 module.exports = {
     isNumber,
     isObject,
@@ -423,6 +463,7 @@ module.exports = {
     getPreviousIntervalOccurrences,
     isCronCompatible,
     generateDateSequence,
+    generateDayIntervalSequence,
     parseDateSequence,
     isDateSequence
 }

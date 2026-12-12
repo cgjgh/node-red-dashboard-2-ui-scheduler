@@ -4,7 +4,12 @@ const {
     applyOptionDefaults,
     isTaskFinished
 } = require('./cron-helpers.js')
-const { generateDateSequence, isCronCompatible } = require('./date-utils.js')
+const {
+    generateDateSequence,
+    generateDayIntervalSequence,
+    getCurrentTimezone,
+    isCronCompatible
+} = require('./date-utils.js')
 const { abbreviateDays, humanizeCron } = require('./i18n.js')
 const { getPayloadAndType } = require('./validation.js')
 
@@ -538,12 +543,25 @@ function generateTaskCmd (RED, node, schedule) {
             break
         }
         case 'daily': {
-            const dailyDays = schedule.days.length === 7
-                ? '*'
-                : schedule.days.map((day) => day.substring(0, 3).toUpperCase()).join(',')
-            const [hour, minute] = schedule.time.split(':')
-            startCronExpression = `0 ${minute} ${hour} * * ${dailyDays}`
-            if (schedule.timespan !== 'time') {
+            if (Number(schedule.dailyInterval) > 1) {
+                expressionType = 'dates'
+                selfRenew = true
+                startCronExpression = generateDayIntervalSequence(
+                    Number(schedule.dailyInterval),
+                    schedule.time,
+                    getCurrentTimezone(node),
+                    schedule.startDate || null,
+                    5,
+                    10
+                )
+            } else {
+                const dailyDays = schedule.days.length === 7
+                    ? '*'
+                    : schedule.days.map((day) => day.substring(0, 3).toUpperCase()).join(',')
+                const [hour, minute] = schedule.time.split(':')
+                startCronExpression = `0 ${minute} ${hour} * * ${dailyDays}`
+            }
+            if (schedule.timespan !== 'time' && schedule.timespan !== 'solar') {
                 removeEndTask(node, schedule.id)
             }
             break
@@ -552,7 +570,7 @@ function generateTaskCmd (RED, node, schedule) {
             const weeklyDays = schedule.days.map((day) => day.substring(0, 3).toUpperCase()).join(',')
             const [hour, minute] = schedule.time.split(':')
             startCronExpression = `0 ${minute} ${hour} * * ${weeklyDays}`
-            if (schedule.timespan !== 'time') {
+            if (schedule.timespan !== 'time' && schedule.timespan !== 'solar') {
                 removeEndTask(node, schedule.id)
             }
             break
@@ -563,7 +581,7 @@ function generateTaskCmd (RED, node, schedule) {
             const monthlyDays = hasLastDay ? (otherDays ? `${otherDays},L` : 'L') : otherDays
             const [hour, minute] = schedule.time.split(':')
             startCronExpression = `0 ${minute} ${hour} ${monthlyDays} * *`
-            if (schedule.timespan !== 'time') {
+            if (schedule.timespan !== 'time' && schedule.timespan !== 'solar') {
                 removeEndTask(node, schedule.id)
             }
             break
@@ -572,7 +590,7 @@ function generateTaskCmd (RED, node, schedule) {
             const [hour, minute] = schedule.time.split(':')
             const monthStr = typeof schedule.month === 'number' ? allMonths[schedule.month - 1] : schedule.month
             startCronExpression = `0 ${minute} ${hour} ${schedule.days} ${monthStr.substring(0, 3).toUpperCase()} *`
-            if (schedule.timespan !== 'time') {
+            if (schedule.timespan !== 'time' && schedule.timespan !== 'solar') {
                 removeEndTask(node, schedule.id)
             }
             break
@@ -591,6 +609,17 @@ function generateTaskCmd (RED, node, schedule) {
                 const interval = schedule.period === 'hourly' ? schedule.hourlyInterval : schedule.minutesInterval
                 const unit = schedule.period === 'hourly' ? 'hour' : 'minute'
                 description = generateIntervalDescription(node, interval, unit)
+            } else if (expressionType === 'dates' && schedule.period === 'daily' && Number(schedule.dailyInterval) > 1) {
+                const [hStr, mStr] = String(schedule.time || '00:00').split(':')
+                let timeLabel
+                if (node.use24HourFormat !== false) {
+                    timeLabel = `${String(hStr).padStart(2, '0')}:${String(mStr).padStart(2, '0')}`
+                } else {
+                    const h = Number(hStr)
+                    const suffix = h >= 12 ? 'PM' : 'AM'
+                    timeLabel = `${h % 12 || 12}:${String(mStr).padStart(2, '0')} ${suffix}`
+                }
+                description = `Every ${schedule.dailyInterval} days, ${timeLabel}`
             } else {
                 description = generateDescription(node, startCmd).description
             }

@@ -375,4 +375,50 @@ describe('nodes/lib/command-handler', () => {
             await closeNode(node)
         }
     })
+
+    it('supports set-topics, add-topics, remove-topics, and list-topics commands (#41)', async () => {
+        const { createNode, emitted, base } = createHarness()
+        const { node, evts } = createNode({
+            topics: ['Initial'],
+            commandResponseMsgOutput: 'output1'
+        })
+
+        try {
+            await evts.onInput({ topic: 'list-topics', payload: {} })
+            assert.equal(node.sent.length, 1)
+            assert.deepEqual(node.sent[0][0].payload.result, ['Initial'])
+
+            node.sent = []
+            await evts.onInput({ topic: 'set-topics', payload: ['  Kitchen ', 'Living Room', 'Kitchen', ''] })
+            assert.deepEqual(node.topics, ['Kitchen', 'Living Room'])
+            assert.equal(node.dynamicTopics, true)
+            assert.deepEqual(base.stores.state.getProperty(node.id, 'topics'), ['Kitchen', 'Living Room'])
+            assert.deepEqual(node.sent[0][0].payload.result, ['Kitchen', 'Living Room'])
+            assert.ok(emitted.some(e => e.msg.event === 'topics-update' && JSON.stringify(e.msg.ui_update.topics) === '["Kitchen","Living Room"]'))
+
+            node.sent = []
+            await evts.onInput({ topic: 'add-topics', payload: 'Office' })
+            assert.deepEqual(node.topics, ['Kitchen', 'Living Room', 'Office'])
+            assert.deepEqual(node.sent[0][0].payload.result, ['Kitchen', 'Living Room', 'Office'])
+
+            node.sent = []
+            await evts.onInput({ payload: { command: 'remove-topics', topics: ['Living Room'] } })
+            assert.deepEqual(node.topics, ['Kitchen', 'Office'])
+            assert.deepEqual(node.sent[0][0].payload.result, ['Kitchen', 'Office'])
+
+            // Cannot remove all topics
+            node.sent = []
+            await evts.onInput({ topic: 'remove-topics', payload: ['Kitchen', 'Office'] })
+            assert.deepEqual(node.topics, ['Kitchen', 'Office'])
+            assert.match(node.sent[0][0].error, /Cannot remove all topics/)
+
+            // Empty set-topics returns error
+            node.sent = []
+            await evts.onInput({ topic: 'set-topics', payload: ['   '] })
+            assert.deepEqual(node.topics, ['Kitchen', 'Office'])
+            assert.match(node.sent[0][0].error, /At least one valid topic/)
+        } finally {
+            await closeNode(node)
+        }
+    })
 })

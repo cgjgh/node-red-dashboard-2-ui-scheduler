@@ -233,7 +233,7 @@ describe('ui/utils/schedule-helpers', () => {
     })
 
     it('computes progress value and color cleanly', async () => {
-        const { calculateProgressColor, calculateProgressValue } = await loadHelpers()
+        const { calculateProgressColor, calculateProgressValue, formatRemainingTime } = await loadHelpers()
 
         const item = {
             currentStartTime: '2026-06-01T10:00:00Z',
@@ -243,6 +243,13 @@ describe('ui/utils/schedule-helpers', () => {
         assert.equal(calculateProgressValue(item, midpoint), 50)
         assert.match(calculateProgressColor(item, midpoint), /^rgb\(\d+,\d+,\d+\)$/)
         assert.equal(calculateProgressValue({}, midpoint), 0)
+
+        assert.equal(formatRemainingTime('2026-06-01T10:00:45Z', new Date('2026-06-01T10:00:00Z').getTime()), '45s')
+        assert.equal(formatRemainingTime('2026-06-01T10:14:00Z', new Date('2026-06-01T10:00:00Z').getTime()), '14m')
+        assert.equal(formatRemainingTime('2026-06-01T12:10:00Z', new Date('2026-06-01T10:00:00Z').getTime()), '2h 10m')
+        assert.equal(formatRemainingTime('2026-06-01T12:00:00Z', new Date('2026-06-01T10:00:00Z').getTime()), '2h')
+        assert.equal(formatRemainingTime('2026-06-01T09:59:00Z', new Date('2026-06-01T10:00:00Z').getTime()), '')
+        assert.equal(formatRemainingTime('', midpoint), '')
     })
 
     it('handles tri-state uiOptionTimespan modes and defaults (#32)', async () => {
@@ -464,5 +471,162 @@ describe('ui/utils/schedule-helpers', () => {
             buildScheduleOutputDisplay({ timespan: 'time', payloadType: 'custom', payloadValue: 'cp-1', endPayloadValue: 'cp-2' }, customPayloads, t),
             { kind: 'custom', startLabel: 'Heat On', startColor: 'blue', endLabel: 'Heat Off', endColor: 'blue' }
         )
+    })
+
+    it('supports time-to-solar timespans (#71) and every-X-days recurrence (#36)', async () => {
+        const {
+            buildScheduleOverviewDisplay,
+            buildSchedulePayload,
+            createDefaultFormState,
+            isTimespanSchedule,
+            populateFormFromSchedule,
+            validateScheduleForm
+        } = await loadHelpers()
+        const t = (key, params) => {
+            if (key === 'everyXDays') return `Every ${params.count} days`
+            return key
+        }
+        const solarEvents = [{ value: 'sunset', title: 'Sunset' }]
+        const base = createDefaultFormState({
+            props: { topics: ['Topic 1'], defaultLocation: '52.52, 13.405' }
+        })
+
+        // #71: Time -> Solar
+        const timeToSolarForm = {
+            ...base,
+            time: '08:00',
+            timespan: 'solar',
+            solarEventEnd: 'sunset',
+            offsetEnd: -15,
+            payloadType: 'true_false'
+        }
+        assert.equal(isTimespanSchedule(timeToSolarForm), true)
+        assert.equal(
+            validateScheduleForm({ form: timeToSolarForm, props: { defaultLocation: '52.52, 13.405' }, schedules: [], t }).alert,
+            false
+        )
+        assert.equal(
+            validateScheduleForm({ form: timeToSolarForm, props: { defaultLocation: '' }, schedules: [], t }).message,
+            'solarLocationRequired'
+        )
+        const solarBuilt = buildSchedulePayload(timeToSolarForm)
+        assert.equal(solarBuilt.timespan, 'solar')
+        assert.equal(solarBuilt.solarEventEnd, 'sunset')
+        assert.equal(solarBuilt.offsetEnd, -15)
+
+        const solarOverview = buildScheduleOverviewDisplay({
+            ...solarBuilt,
+            endTask: { nextDate: '2026-06-01T19:45:00Z' }
+        }, { use24HourFormat: true, timeZone: 'UTC', solarEvents, t })
+        assert.equal(solarOverview.mode, 'structured')
+        assert.equal(solarOverview.startText, '08:00')
+        assert.equal(solarOverview.startSolar, false)
+        assert.equal(solarOverview.endText, '19:45')
+        assert.equal(solarOverview.endSolar, true)
+        assert.equal(solarOverview.endTooltip, 'Sunset (-15m)')
+
+        // #36: Every X days
+        const everyXDaysForm = {
+            ...base,
+            dailyInterval: 3,
+            startDate: '2026-06-01',
+            dailyDays: [],
+            time: '07:30',
+            timespan: false
+        }
+        assert.equal(
+            validateScheduleForm({ form: everyXDaysForm, props: {}, schedules: [], t }).alert,
+            false
+        )
+        const dailyBuilt = buildSchedulePayload(everyXDaysForm)
+        assert.equal(dailyBuilt.dailyInterval, 3)
+        assert.equal(dailyBuilt.startDate, '2026-06-01')
+        assert.equal(dailyBuilt.days, undefined)
+
+        const repopulated = populateFormFromSchedule(base, dailyBuilt)
+        assert.equal(repopulated.dailyInterval, 3)
+        assert.equal(repopulated.startDate, '2026-06-01')
+
+        const dailyOverview = buildScheduleOverviewDisplay(dailyBuilt, { use24HourFormat: true, t })
+        assert.deepEqual(dailyOverview, {
+            mode: 'structured',
+            startText: '07:30',
+            startSolar: false,
+            startTooltip: '',
+            endText: '',
+            endSolar: false,
+            endTooltip: '',
+            suffix: 'Every 3 days'
+        })
+    })
+
+    it('builds live form summary previews across time, solar, and cron schedules', async () => {
+        const { buildFormSummaryPreview, createDefaultFormState } = await loadHelpers()
+        const t = (key, params) => {
+            const map = {
+                allDays: 'Every day',
+                everyXDays: `Every ${params?.count} days`,
+                true: 'True',
+                false: 'False',
+                custom: 'Custom',
+                intervalMinutes: 'Interval (minutes)'
+            }
+            return map[key] || key
+        }
+        const daysOfWeek = [
+            { value: 'monday', title: 'Monday' },
+            { value: 'tuesday', title: 'Tuesday' },
+            { value: 'wednesday', title: 'Wednesday' },
+            { value: 'thursday', title: 'Thursday' },
+            { value: 'friday', title: 'Friday' },
+            { value: 'saturday', title: 'Saturday' },
+            { value: 'sunday', title: 'Sunday' }
+        ]
+        const solarEvents = [
+            { value: 'sunrise', title: 'Sunrise' },
+            { value: 'sunset', title: 'Sunset' }
+        ]
+        const base = createDefaultFormState({ props: { topics: ['T1'] } })
+
+        const timeSummary = buildFormSummaryPreview({
+            ...base,
+            time: '08:00',
+            endTime: '17:00',
+            timespan: 'time',
+            dailyDays: ['monday', 'friday'],
+            payloadType: 'true_false'
+        }, { use24HourFormat: true, daysOfWeek, solarEvents, t })
+        assert.equal(timeSummary, '08:00 – 17:00 · Mon, Fri · True → False')
+
+        const intervalSummary = buildFormSummaryPreview({
+            ...base,
+            dailyInterval: 3,
+            time: '07:00',
+            timespan: false,
+            payloadType: true
+        }, { use24HourFormat: true, daysOfWeek, solarEvents, t })
+        assert.equal(intervalSummary, '07:00 · Every 3 days · True')
+
+        const solarSummary = buildFormSummaryPreview({
+            ...base,
+            scheduleType: 'solar',
+            solarEvent: 'sunrise',
+            offset: 15,
+            timespan: 'solar',
+            solarEventEnd: 'sunset',
+            offsetEnd: 0,
+            solarDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+            payloadType: 'true_false'
+        }, { use24HourFormat: true, daysOfWeek, solarEvents, t })
+        assert.equal(solarSummary, 'Sunrise (+15m) – Sunset · Every day · True → False')
+
+        const cronSummary = buildFormSummaryPreview({
+            ...base,
+            scheduleType: 'cron',
+            timespan: 'duration',
+            duration: 10,
+            payloadType: 'true_false'
+        }, { cronDescription: 'Every 5 minutes', t })
+        assert.equal(cronSummary, 'Every 5 minutes · 10m · True → False')
     })
 })

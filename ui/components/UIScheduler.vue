@@ -1,5 +1,11 @@
 <template>
-    <v-container class="pa-0 main nrdb2-ui-scheduler" data-cy="scheduler-container" style="border: 1.5px solid grey; border-radius: 10px">
+    <v-card
+        ref="schedulerRoot"
+        variant="outlined"
+        rounded="lg"
+        :class="['pa-0 main nrdb2-ui-scheduler nrdb2-scheduler-card', isAutoHeight ? 'nrdb2-scheduler-auto-height' : 'nrdb2-scheduler-fixed-height']"
+        data-cy="scheduler-container"
+    >
         <SchedulerToolbar
             :label="label"
             :selectedTopic="selectedTopic"
@@ -7,6 +13,7 @@
             :anyScheduleEnabled="anyScheduleEnabled"
             :uiOptionTopic="props.uiOptionTopic !== false"
             :isUpdateAvailable="isUpdateAvailable"
+            :isCompact="isCompact"
             :menuItems="menuItems"
             :t="t"
             @update:selected-topic="selectedTopic = $event"
@@ -28,11 +35,15 @@
             :months="months"
             :daysOfWeek="daysOfWeek"
             :solarEvents="solarEvents"
+            :isCompact="isCompact"
+            :hasActiveFilter="selectedTopic !== 'All'"
             :t="t"
             @row-click="handleRowClick"
             @toggle-schedule="toggleSchedule"
             @edit-schedule="editSchedule"
             @request-status="requestStatus"
+            @create-new="openDialog"
+            @clear-filter="selectedTopic = 'All'"
         />
 
         <ScheduleFormDialog
@@ -43,6 +54,7 @@
             :validationResult="validationResult"
             :isDuplicateName="isNameDuplicate()"
             :isTimespan="isTimespan"
+            :topics="topics"
             :daysOfWeek="daysOfWeek"
             :months="months"
             :localizedDaysOfMonth="localizedDaysOfMonth"
@@ -71,6 +83,7 @@
 
         <DeleteConfirmDialog
             v-model="dialogDelete"
+            :scheduleName="currentSchedule?.name || form.name || ''"
             :t="t"
             @confirm="deleteConfirm"
             @cancel="closeDelete"
@@ -92,10 +105,13 @@
             @confirm-import="handleImport"
         />
 
-        <v-snackbar v-model="snackbar.show" :color="snackbar.color" :timeout="5000">
+        <v-snackbar v-model="snackbar.show" :color="snackbar.color" :timeout="snackbar.timeout || 3000" location="bottom">
             {{ snackbar.message }}
+            <template #actions>
+                <v-btn variant="text" size="small" icon="mdi-close" @click="snackbar.show = false" />
+            </template>
         </v-snackbar>
-    </v-container>
+    </v-card>
 </template>
 
 <script>
@@ -167,8 +183,11 @@ export default {
         snackbar: {
             show: false,
             message: '',
-            color: 'info'
+            color: 'primary',
+            timeout: 3000
         },
+        containerWidth: 0,
+        resizeObserver: null,
 
         form: createDefaultFormState(),
 
@@ -235,6 +254,10 @@ export default {
         schedules () {
             return this.getProperty('schedules') || []
         },
+        topics () {
+            const dynamic = this.getProperty('topics')
+            return Array.isArray(dynamic) && dynamic.length > 0 ? dynamic : (this.props.topics || [])
+        },
         anyScheduleEnabled () {
             return this.filteredSchedules.some(schedule => schedule.enabled)
         },
@@ -278,32 +301,20 @@ export default {
                 return []
             }
 
-            const filtered = this.selectedTopic === 'All'
-                ? this.schedules
-                : this.schedules.filter(schedule => schedule.topic === this.selectedTopic)
+            if (this.selectedTopic === 'All') {
+                return this.schedules
+            }
 
-            return filtered.map((item, index) => {
-                if (this.$vuetify.display.xs) {
-                    return {
-                        ...item,
-                        rowNumber: index + 1
-                    }
-                }
-                return item
-            })
+            return this.schedules.filter(schedule => schedule.topic === this.selectedTopic)
         },
         filteredHeaders () {
-            if (!this.$vuetify.display.xs) {
+            if (!this.isCompact) {
                 return this.headers
             }
-            return this.headers
-                .filter(header => header.key !== 'output')
-                .map(header => {
-                    if (header.key === 'name') {
-                        return { title: '#', align: 'start', key: 'rowNumber', width: '0%' }
-                    }
-                    return header
-                })
+            return [
+                { title: this.t('schedule'), align: 'start', key: 'name' },
+                { title: this.t('enabled'), align: 'end', key: 'action', sortable: false, width: '1%' }
+            ]
         },
         isTimespan () {
             return isTimespanSchedule(this.form)
@@ -321,18 +332,27 @@ export default {
         localeMessages () {
             return getLocaleMessages(this.locale)
         },
+        isCompact () {
+            if (this.containerWidth > 0) {
+                return this.containerWidth < 520
+            }
+            return Boolean(this.$vuetify?.display?.xs)
+        },
+        isAutoHeight () {
+            return !this.props.height || Number(this.props.height) <= 1
+        },
         menuItems () {
             return [
-                { value: 'reportIssue', label: this.t('reportIssue'), icon: 'mdi-bug', color: 'red-lighten-1' },
-                { value: 'featureRequest', label: this.t('featureRequest'), icon: 'mdi-lightbulb', color: 'yellow-darken-1' },
-                { value: 'buyCoffee', label: this.t('buyCoffee'), icon: 'mdi-coffee', color: 'white' },
+                { value: 'reportIssue', label: this.t('reportIssue'), icon: 'mdi-bug', color: 'red-darken-1' },
+                { value: 'featureRequest', label: this.t('featureRequest'), icon: 'mdi-lightbulb', color: 'amber-darken-2' },
+                { value: 'buyCoffee', label: this.t('buyCoffee'), icon: 'mdi-coffee', color: 'amber-darken-2' },
                 {
                     value: 'updates',
                     label: this.isUpdateAvailable
                         ? this.t('updateAvailable')
                         : this.t('checkForUpdates'),
                     icon: 'mdi-update',
-                    color: 'blue'
+                    color: 'primary'
                 }
             ]
         },
@@ -341,7 +361,7 @@ export default {
                 { title: this.t('name'), align: 'start', key: 'name' },
                 { title: this.t('description'), align: 'start', key: 'description' },
                 { title: this.t('output'), align: 'center', key: 'output', sortable: false },
-                { title: this.t('enabled'), align: 'center', key: 'action' }
+                { title: this.t('enabled'), align: 'end', key: 'action', width: '1%' }
             ]
         },
         months () {
@@ -408,7 +428,25 @@ export default {
         )
         this.$socket.emit('widget-load', this.id)
     },
+    mounted () {
+        const el = this.$refs.schedulerRoot?.$el || this.$refs.schedulerRoot
+        if (el && typeof ResizeObserver !== 'undefined') {
+            this.containerWidth = el.clientWidth || 0
+            this.resizeObserver = new ResizeObserver((entries) => {
+                for (const entry of entries) {
+                    if (entry.contentRect) {
+                        this.containerWidth = entry.contentRect.width
+                    }
+                }
+            })
+            this.resizeObserver.observe(el)
+        }
+    },
     unmounted () {
+        if (this.resizeObserver) {
+            this.resizeObserver.disconnect()
+            this.resizeObserver = null
+        }
         this.stopNowTimer()
         if (this.exportTimeout) {
             clearTimeout(this.exportTimeout)
@@ -481,7 +519,7 @@ export default {
                         : this.t('noUpdateAvailable')
                     this.snackbar = {
                         show: true,
-                        color: this.isUpdateAvailable ? 'warning' : 'info',
+                        color: this.isUpdateAvailable ? 'amber-darken-2' : 'primary',
                         message: `${statusText}. ${currentVersionLabel}: ${update.currentVersion}, ${latestVersionLabel}: ${update.latestVersion}`
                     }
                 }
@@ -506,6 +544,9 @@ export default {
             }
             if (updates.label) {
                 this.updateDynamicProperty('label', updates.label)
+            }
+            if (Array.isArray(updates.topics)) {
+                this.updateDynamicProperty('topics', updates.topics)
             }
         },
         handleRowClick (event, row) {
@@ -591,7 +632,11 @@ export default {
                 }
                 if (timespanMode === 'required') {
                     if (value === 'time') {
-                        this.form.timespan = ['minutes', 'hourly'].includes(this.form.period) ? 'duration' : 'time'
+                        if (['minutes', 'hourly'].includes(this.form.period)) {
+                            this.form.timespan = 'duration'
+                        } else if (!['time', 'solar'].includes(this.form.timespan)) {
+                            this.form.timespan = 'time'
+                        }
                         if (this.form.timespan === 'time' && !this.form.endTime) {
                             this.form.endTime = computeEndTimeFromStart(this.form.time, 'time')
                         }
@@ -601,12 +646,12 @@ export default {
                         this.form.timespan = 'solar'
                     }
                 } else {
-                    if (value === 'cron' && this.form.timespan === 'time') {
+                    if (value === 'cron' && ['time', 'solar'].includes(this.form.timespan)) {
                         this.form.timespan = false
                     } else if (value === 'time') {
                         if (['daily', 'weekly', 'monthly', 'yearly'].includes(this.form.period) && this.form.timespan === 'duration') {
                             this.form.timespan = false
-                        } else if (['minutes', 'hourly'].includes(this.form.period) && this.form.timespan === 'time') {
+                        } else if (['minutes', 'hourly'].includes(this.form.period) && ['time', 'solar'].includes(this.form.timespan)) {
                             this.form.timespan = false
                         }
                     }
@@ -614,13 +659,17 @@ export default {
             } else if (field === 'period') {
                 if (this.form.scheduleType === 'time') {
                     if (timespanMode === 'required') {
-                        this.form.timespan = ['minutes', 'hourly'].includes(value) ? 'duration' : 'time'
+                        if (['minutes', 'hourly'].includes(value)) {
+                            this.form.timespan = 'duration'
+                        } else if (!['time', 'solar'].includes(this.form.timespan)) {
+                            this.form.timespan = 'time'
+                        }
                         if (this.form.timespan === 'time' && !this.form.endTime) {
                             this.form.endTime = computeEndTimeFromStart(this.form.time, 'time')
                         }
                     } else if (['daily', 'weekly', 'monthly', 'yearly'].includes(value) && this.form.timespan === 'duration') {
                         this.form.timespan = false
-                    } else if (['minutes', 'hourly'].includes(value) && this.form.timespan === 'time') {
+                    } else if (['minutes', 'hourly'].includes(value) && ['time', 'solar'].includes(this.form.timespan)) {
                         this.form.timespan = false
                     }
                 }
@@ -691,7 +740,7 @@ export default {
         },
         resetForm () {
             this.form = createDefaultFormState({
-                props: this.props,
+                props: { ...this.props, topics: this.topics },
                 schedules: this.schedules,
                 selectedTopic: this.selectedTopic,
                 baseScheduleName: this.t('schedule')
@@ -720,6 +769,12 @@ export default {
             this.sendSchedule(newSchedule)
             this.closeDialog()
             this.expanded = []
+            this.snackbar = {
+                show: true,
+                color: 'green-darken-1',
+                timeout: 3000,
+                message: this.t('scheduleSaved')
+            }
         },
         toggleSchedule (item) {
             const enabled = !item.enabled
@@ -818,6 +873,12 @@ export default {
                     })
                 }
                 this.closeDialog()
+                this.snackbar = {
+                    show: true,
+                    color: 'green-darken-1',
+                    timeout: 3000,
+                    message: this.t('scheduleDeleted')
+                }
             }
             this.dialogDelete = false
         },
@@ -865,7 +926,7 @@ export default {
                         console.error('Failed to copy:', err)
                         this.snackbar = {
                             show: true,
-                            color: 'error',
+                            color: 'red-darken-1',
                             message: err?.message || 'Failed to copy to clipboard'
                         }
                     })
@@ -892,7 +953,7 @@ export default {
                 console.error('Failed to copy:', err)
                 this.snackbar = {
                     show: true,
-                    color: 'error',
+                    color: 'red-darken-1',
                     message: err?.message || 'Failed to copy to clipboard'
                 }
             } finally {
@@ -932,6 +993,12 @@ export default {
             if (this.form.scheduleType === 'cron') {
                 this.getCronDescription(this.form.cronValue)
             }
+            this.snackbar = {
+                show: true,
+                color: 'green-darken-1',
+                timeout: 3000,
+                message: this.t('scheduleImported')
+            }
         },
         t (key, params = null) {
             return translate(this.localeMessages, key, params)
@@ -942,4 +1009,8 @@ export default {
 
 <style>
 @import "../stylesheets/ui-scheduler.css";
+
+.nrdb-ui-widget.nrdb-ui-scheduler:has(> .nrdb2-scheduler-auto-height) {
+  grid-template-rows: auto !important;
+}
 </style>

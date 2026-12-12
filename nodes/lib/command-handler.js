@@ -63,7 +63,30 @@ function buildDebugResult (node, schedule) {
     return result
 }
 
+function normalizeTopicList (input) {
+    const rawList = Array.isArray(input) ? input : (typeof input === 'string' ? [input] : [])
+    const seen = new Set()
+    const normalized = []
+    for (const entry of rawList) {
+        if (typeof entry !== 'string') continue
+        const trimmed = entry.trim()
+        if (trimmed && !seen.has(trimmed)) {
+            seen.add(trimmed)
+            normalized.push(trimmed)
+        }
+    }
+    return normalized
+}
+
 function createCommandHandler ({ RED, node, config, base, version, packageName, taskRunner, persistence }) {
+    function applyTopicsUpdate (nextTopics) {
+        node.topics = nextTopics
+        config.topics = nextTopics
+        node.dynamicTopics = true
+        base.stores.state.set(base, node, null, 'topics', node.topics)
+        base.emit(`msg-input:${node.id}`, { ui_update: { topics: node.topics }, event: 'topics-update' }, node)
+        persistence.requestSerialisation()
+    }
     function removeSchedule (msg) {
         if (!msg?.payload?.id) {
             console.warn('No schedule ID provided for removal.')
@@ -190,7 +213,27 @@ function createCommandHandler ({ RED, node, config, base, version, packageName, 
         const controlTopic = controlTopics.find(ct => ct.command === msg.topic)
         let payload = msg.payload
         if (controlTopic) {
-            if (controlTopic.payloadIsName) {
+            if (controlTopic.payloadIsTopics) {
+                if (typeof payload === 'string') {
+                    payload = {
+                        command: controlTopic.command,
+                        topics: [payload]
+                    }
+                } else if (Array.isArray(payload)) {
+                    payload = {
+                        command: controlTopic.command,
+                        topics: payload
+                    }
+                } else if (payload && typeof payload === 'object') {
+                    payload = {
+                        command: controlTopic.command,
+                        ...payload
+                    }
+                } else {
+                    node.error(`Invalid payload! Control topic '${msg.topic}' expects a topic string, array of topics, or object`, msg)
+                    return
+                }
+            } else if (controlTopic.payloadIsName) {
                 if (!payload || typeof payload !== 'string') {
                     node.error(`Invalid payload! Control topic '${msg.topic}' expects the name of the schedule to be in msg.payload`, msg)
                     return
@@ -262,6 +305,47 @@ function createCommandHandler ({ RED, node, config, base, version, packageName, 
                 if (cmd.topic && cmd.topic !== '') {
                     if (!cmdFilter) cmdFilter = {}
                     cmdFilter.topic = cmd.topic
+                }
+
+                if (action === 'set-topics') {
+                    const nextTopics = normalizeTopicList(cmd.topics ?? cmd.topic)
+                    if (nextTopics.length === 0) {
+                        node.warn('set-topics requires at least one non-empty topic string', msg)
+                        newMsg.error = 'At least one valid topic is required'
+                    } else {
+                        applyTopicsUpdate(nextTopics)
+                        newMsg.payload.result = [...node.topics]
+                    }
+                    return cmdResponse(newMsg)
+                }
+                if (action === 'add-topics') {
+                    const toAdd = normalizeTopicList(cmd.topics ?? cmd.topic)
+                    const current = Array.isArray(node.topics) ? node.topics : []
+                    const merged = normalizeTopicList([...current, ...toAdd])
+                    if (merged.length !== current.length) {
+                        applyTopicsUpdate(merged)
+                    }
+                    newMsg.payload.result = [...(node.topics || [])]
+                    return cmdResponse(newMsg)
+                }
+                if (action === 'remove-topics') {
+                    const toRemove = new Set(normalizeTopicList(cmd.topics ?? cmd.topic))
+                    const current = Array.isArray(node.topics) ? node.topics : []
+                    const remaining = current.filter(t => !toRemove.has(t))
+                    if (remaining.length === 0) {
+                        node.warn('remove-topics cannot remove all topics from scheduler', msg)
+                        newMsg.error = 'Cannot remove all topics'
+                    } else {
+                        if (remaining.length !== current.length) {
+                            applyTopicsUpdate(remaining)
+                        }
+                        newMsg.payload.result = [...node.topics]
+                    }
+                    return cmdResponse(newMsg)
+                }
+                if (action === 'list-topics') {
+                    newMsg.payload.result = [...(node.topics || [])]
+                    return cmdResponse(newMsg)
                 }
 
                 switch (mainAction) {
@@ -506,6 +590,9 @@ function createCommandHandler ({ RED, node, config, base, version, packageName, 
                 }
                 if (typeof update.schedules !== 'undefined') {
                     base.stores.state.set(base, node, msg, 'schedules', update.schedules)
+                }
+                if (Array.isArray(update.topics)) {
+                    base.stores.state.set(base, node, msg, 'topics', update.topics)
                 }
             }
         }

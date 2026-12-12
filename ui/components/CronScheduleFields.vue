@@ -1,73 +1,70 @@
 <template>
-    <v-row justify="center" no-gutters class="my-6">
-        <v-col cols="12" class="d-flex justify-center">
-            <v-label>{{ t('description') }}</v-label>
-        </v-col>
-        <v-col cols="12" class="d-flex justify-center">
-            <v-textarea
-                v-if="!cronLoading"
-                :model-value="cronDescription"
-                readonly
-                rows="2"
-                auto-grow
-                variant="solo"
-                class="centered-input"
-            />
-            <v-progress-linear v-else indeterminate />
-        </v-col>
-        <v-col cols="12" class="d-flex justify-center">
-            <v-expansion-panels class="my-4" variant="popout">
-                <v-expansion-panel v-if="cronNextDates" :title="t('nextInfo')">
-                    <v-expansion-panel-text>
-                        <v-list>
-                            <v-list-subheader class="centered-subheader">{{ t('nextDates') }}</v-list-subheader>
-                            <v-list-item v-for="(date, index) in cronNextDates" :key="index" class="px-auto">
-                                {{ date }}
-                            </v-list-item>
-                            <v-list-subheader class="centered-subheader">{{ t('nextTime') }}</v-list-subheader>
-                            <v-list-item class="px-auto">{{ cronNextTime }}</v-list-item>
-                        </v-list>
-                    </v-expansion-panel-text>
-                </v-expansion-panel>
-                <v-expansion-panel :title="t('cronInfo')">
-                    <v-expansion-panel-text>
-                        <CronFieldsTable :t="t" class="mb-4" />
-                        <v-divider />
-                        <CronSpecialCharacters :t="t" />
-                    </v-expansion-panel-text>
-                </v-expansion-panel>
-            </v-expansion-panels>
-        </v-col>
-        <v-col cols="12" class="d-flex justify-center mt-3">
-            <v-label>{{ t('expression') }}</v-label>
-        </v-col>
-        <v-col cols="11" class="d-flex justify-center">
-            <v-text-field
-                :model-value="form.cronValue"
-                style="letter-spacing: 2px;"
-                @update:model-value="$emit('update-field', 'cronValue', $event)"
-            >
-                <template #prepend-inner>
-                    <v-icon>mdi-code-brackets</v-icon>
-                </template>
-            </v-text-field>
-            <v-col cols="1" class="d-flex justify-center">
-                <v-progress-circular v-if="cronLoading" indeterminate size="24" />
-                <v-icon v-if="!cronLoading && cronExpValid" color="green" icon="mdi-check-circle" />
-                <v-icon v-if="!cronLoading && !cronExpValid" color="red" icon="mdi-close-circle" />
-            </v-col>
-        </v-col>
-        <v-col cols="12" class="d-flex justify-center">
+    <div class="d-flex flex-column ga-3 mb-4">
+        <div class="rounded-lg bordered-card px-3 py-2 bg-surface">
+            <div class="text-caption text-medium-emphasis font-weight-medium mb-1">
+                {{ t('description') }}
+            </div>
+            <v-progress-linear v-if="cronLoading" indeterminate color="primary" class="my-2" />
+            <div v-else class="text-body-2 font-weight-medium text-center py-1">
+                {{ cronDescription || '-' }}
+            </div>
+        </div>
+
+        <v-expansion-panels variant="accordion">
+            <v-expansion-panel v-if="cronNextDates" :title="t('nextInfo')">
+                <v-expansion-panel-text>
+                    <v-list density="compact">
+                        <v-list-subheader class="centered-subheader">{{ t('nextDates') }}</v-list-subheader>
+                        <v-list-item v-for="(date, index) in cronNextDates" :key="index">
+                            <v-list-item-subtitle class="text-center">{{ date }}</v-list-item-subtitle>
+                        </v-list-item>
+                        <v-list-subheader class="centered-subheader">{{ t('nextTime') }}</v-list-subheader>
+                        <v-list-item>
+                            <v-list-item-subtitle class="text-center">{{ cronNextTime }}</v-list-item-subtitle>
+                        </v-list-item>
+                    </v-list>
+                </v-expansion-panel-text>
+            </v-expansion-panel>
+            <v-expansion-panel :title="t('cronInfo')">
+                <v-expansion-panel-text>
+                    <CronFieldsTable :t="t" class="mb-4" />
+                    <v-divider class="mb-4" />
+                    <CronSpecialCharacters :t="t" />
+                </v-expansion-panel-text>
+            </v-expansion-panel>
+        </v-expansion-panels>
+
+        <v-text-field
+            :model-value="form.cronValue"
+            :label="t('expression')"
+            variant="outlined"
+            density="comfortable"
+            class="mono-input"
+            style="letter-spacing: 1.5px;"
+            hide-details="auto"
+            @update:model-value="$emit('update-field', 'cronValue', $event)"
+        >
+            <template #prepend-inner>
+                <v-icon>mdi-code-brackets</v-icon>
+            </template>
+            <template #append-inner>
+                <v-progress-circular v-if="cronLoading" indeterminate size="20" width="2" color="primary" />
+                <v-icon v-else-if="cronExpValid" color="green-darken-1" size="small" icon="mdi-check-circle" />
+                <v-icon v-else color="red-darken-1" size="small" icon="mdi-close-circle" />
+            </template>
+        </v-text-field>
+
+        <div class="d-flex justify-center">
             <CronVuetify
                 :model-value="form.cronValue"
                 :fields="fields"
                 :locale="locale"
-                :chipProps="{ color: 'primary' }"
+                :chipProps="{ color: 'primary', variant: 'tonal' }"
                 format="quartz"
                 @update:model-value="$emit('update-field', 'cronValue', $event)"
             />
-        </v-col>
-    </v-row>
+        </div>
+    </div>
 </template>
 
 <script>

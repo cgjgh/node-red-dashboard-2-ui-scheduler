@@ -28,6 +28,9 @@ For **Timespan** schedules, the node can broadcast state periodically. This is g
 - If both are inactive, one message with payload `false` is sent.
 - Disabling or removing the last active timespan schedule for a topic emits the inactive/end payload (`false` or custom end payload) when **Send Inactive State** is enabled.
 
+### Duplicate Message Blocking
+Enable **Block duplicate messages until value changes** in node settings (`blockDuplicateMessages`) to suppress consecutive identical payloads per topic while still passing manual triggers (`trigger`).
+
 ---
 
 ## Dynamic Input (Control Commands)
@@ -67,6 +70,10 @@ You can control the scheduler programmatically by sending messages to its input.
 | `remove` / `delete` | Removes a schedule permanently. |
 | `next` | Returns information about the next scheduled event. |
 | `clear` | Removes all schedules. |
+| `set-topics` | Replaces the node's topic list (accepts an array or single topic string in payload, or `{ "command": "set-topics", "topics": [...] }`). |
+| `add-topics` | Appends one or more topics to the existing topic list without duplicates. |
+| `remove-topics` | Removes one or more topics from the topic list (at least one topic must remain). |
+| `list-topics` | Returns the current list of configured topics. |
 
 ### Command Filters (Suffixes)
 Append these suffixes to batch-operate on multiple schedules:
@@ -100,6 +107,18 @@ Append these suffixes to batch-operate on multiple schedules:
 
 // Remove all inactive dynamic schedules
 { "topic": "remove-inactive-dynamic" }
+
+// Replace available topics dynamically
+{ "topic": "set-topics", "payload": ["Kitchen", "Garden"] }
+
+// Append a topic dynamically
+{ "topic": "add-topics", "payload": "Office" }
+
+// Remove a topic dynamically
+{ "payload": { "command": "remove-topics", "topics": ["Office"] } }
+
+// List current topics
+{ "topic": "list-topics" }
 ```
 
 ---

@@ -1,264 +1,290 @@
 <template>
-    <v-card>
+    <v-card data-cy="schedule-details-card" variant="tonal" rounded="lg" class="details-card overflow-hidden">
         <v-progress-linear
             v-if="item.active"
-            :color="progressColor(item)"
+            color="green-darken-1"
             :model-value="progressValue(item)"
-            stream
-            rounded
-            :height="6"
+            :height="4"
         />
-        <v-card-title class="d-flex align-items-center justify-space-between pb-4">
-            <div v-if="item && item.name">
-                {{ item.name }}
+
+        <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2 px-4 py-3">
+            <div class="d-flex align-center ga-2 min-width-0">
+                <span v-if="item && item.name" class="text-subtitle-1 font-weight-semibold truncate-text">
+                    {{ item.name }}
+                </span>
+                <em v-else class="text-medium-emphasis">No item selected</em>
+
+                <v-chip
+                    data-cy="details-status-chip"
+                    size="x-small"
+                    variant="tonal"
+                    :color="statusChipColor"
+                >
+                    {{ statusChipLabel }}
+                </v-chip>
+
+                <span v-if="item.active && remainingText" class="text-caption text-green-darken-1 font-weight-medium">
+                    {{ t('endsIn', { time: remainingText }) }}
+                </span>
             </div>
-            <div v-else>
-                <em>No item selected</em>
+
+            <div class="d-flex align-center ga-1">
+                <v-tooltip :text="t('refreshStatus')" location="top">
+                    <template #activator="{ props: tipProps }">
+                        <v-btn
+                            v-bind="tipProps"
+                            data-cy="refresh-status-btn"
+                            icon="mdi-refresh"
+                            size="small"
+                            variant="text"
+                            :aria-label="t('refreshStatus')"
+                            @click="$emit('request-status', item)"
+                        />
+                    </template>
+                </v-tooltip>
+
+                <v-btn
+                    v-if="item"
+                    data-cy="edit-schedule-btn"
+                    variant="tonal"
+                    color="primary"
+                    size="small"
+                    prepend-icon="mdi-pencil"
+                    :disabled="item.isStatic || item.readonly"
+                    @click="$emit('edit', item)"
+                >
+                    {{ t('editSchedule') }}
+                </v-btn>
             </div>
-            <v-btn
-                v-if="item"
-                data-cy="edit-schedule-btn"
-                icon
-                color="primary"
-                :disabled="item.isStatic || item.readonly"
-                @click="$emit('edit', item)"
-            >
-                <v-icon>mdi-pencil</v-icon>
-            </v-btn>
         </v-card-title>
-        <v-card-text>
-            <v-row>
-                <v-list>
-                    <v-list-subheader>{{ t('eventDetails') }}</v-list-subheader>
 
-                    <v-list-item v-if="item.topic" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-sitemap-outline</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('topic') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ item.topic }}</v-list-item-subtitle>
-                    </v-list-item>
+        <v-card-text class="px-4 pb-4 pt-0">
+            <div class="details-grid">
+                <!-- Configuration Block -->
+                <div class="bg-surface rounded-lg pa-3 bordered-card d-flex flex-column ga-2">
+                    <div class="text-overline text-medium-emphasis">{{ t('eventDetails') }}</div>
 
-                    <v-list-item v-if="item.period" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-calendar-expand-horizontal</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('period') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ t(item.period) }}</v-list-item-subtitle>
-                    </v-list-item>
+                    <div v-if="item.topic" class="detail-row">
+                        <v-icon size="small" class="text-medium-emphasis">mdi-sitemap-outline</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('topic') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ item.topic }}</span>
+                    </div>
 
-                    <v-list-item class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-email-arrow-right-outline</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('output') }}</v-list-item-title>
-                        <v-list-item-subtitle class="pb-2">
+                    <div v-if="item.period" class="detail-row">
+                        <v-icon size="small" class="text-medium-emphasis">mdi-calendar-expand-horizontal</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('period') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ t(item.period) }}</span>
+                    </div>
+
+                    <div class="detail-row align-start">
+                        <v-icon size="small" class="text-medium-emphasis mt-1">mdi-email-arrow-right-outline</v-icon>
+                        <span class="text-caption text-medium-emphasis mt-1">{{ t('output') }}</span>
+                        <div class="ml-auto d-flex flex-wrap justify-end align-center ga-1">
                             <template v-if="outputDisplay.kind === 'true_false' || (outputDisplay.kind === 'custom' && outputDisplay.endLabel)">
-                                <v-chip density="compact" :color="outputDisplay.startColor">{{ outputDisplay.startLabel }}</v-chip>
-                                <span> {{ t('onStart') }} </span>
-                                <v-chip density="compact" :color="outputDisplay.endColor">{{ outputDisplay.endLabel }}</v-chip>
-                                <span> {{ t('onEnd') }} </span>
+                                <v-chip size="x-small" variant="tonal" label :color="mapOutputColor(outputDisplay.startColor)">
+                                    {{ outputDisplay.startLabel }}
+                                </v-chip>
+                                <span class="text-caption text-medium-emphasis">{{ t('onStart') }}</span>
+                                <v-chip size="x-small" variant="tonal" label :color="mapOutputColor(outputDisplay.endColor)">
+                                    {{ outputDisplay.endLabel }}
+                                </v-chip>
+                                <span class="text-caption text-medium-emphasis">{{ t('onEnd') }}</span>
                             </template>
                             <template v-else>
-                                <v-chip density="compact" :color="outputDisplay.startColor">{{ outputDisplay.startLabel }}</v-chip>
+                                <v-chip size="x-small" variant="tonal" label :color="mapOutputColor(outputDisplay.startColor)">
+                                    {{ outputDisplay.startLabel }}
+                                </v-chip>
                             </template>
-                        </v-list-item-subtitle>
-                    </v-list-item>
+                        </div>
+                    </div>
 
-                    <v-divider />
+                    <div v-if="item.scheduleType === 'cron'" class="d-flex flex-column ga-1 pt-1">
+                        <div class="d-flex align-center ga-1 text-caption text-medium-emphasis">
+                            <v-icon size="small">mdi-code-brackets</v-icon>
+                            <span>{{ t('cronExpression') }}</span>
+                        </div>
+                        <code class="text-caption bg-background rounded px-2 py-1">{{ item.startCronExpression }}</code>
+                    </div>
+                </div>
 
-                    <v-list-subheader v-if="item.period || item.timespan !== false || item.solarDays">
-                        {{ t('timeDetails') }}
-                    </v-list-subheader>
+                <!-- Timing & Days Block -->
+                <div
+                    v-if="hasTimingDetails"
+                    class="bg-surface rounded-lg pa-3 bordered-card d-flex flex-column ga-2"
+                >
+                    <div class="text-overline text-medium-emphasis">
+                        {{ item.scheduleType === 'solar' ? t('solar') : t('timeDetails') }}
+                    </div>
 
-                    <v-list-item v-if="item.month" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-calendar-month</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('month') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ mapMonth(item.month) }}</v-list-item-subtitle>
-                    </v-list-item>
+                    <div v-if="item.month" class="detail-row">
+                        <v-icon size="small" class="text-medium-emphasis">mdi-calendar-month</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('month') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ mapMonth(item.month) }}</span>
+                    </div>
 
-                    <v-list-item v-if="item.days" lines="3" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-calendar-range</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('days') }}</v-list-item-title>
-                        <v-list-item-subtitle class="pb-2">
+                    <div v-if="weekdaySelection.length > 0" class="d-flex flex-column ga-1">
+                        <span class="text-caption text-medium-emphasis">{{ t('days') }}</span>
+                        <div class="d-flex flex-wrap ga-1">
                             <v-chip
-                                v-for="(day, index) in orderedDays"
-                                :key="index"
-                                :color="['monthly', 'yearly'].includes(item.period) ? 'blue' : chipColor(day)"
-                                density="compact"
+                                v-for="day in daysOfWeek"
+                                :key="day.value"
+                                data-cy="details-day-pill"
+                                :data-day="day.value"
+                                size="x-small"
+                                label
+                                :color="weekdaySelection.includes(day.value) ? 'primary' : undefined"
+                                :variant="weekdaySelection.includes(day.value) ? 'flat' : 'outlined'"
+                                :class="{ 'text-medium-emphasis': !weekdaySelection.includes(day.value) }"
                             >
-                                <span v-if="['monthly', 'yearly'].includes(item.period)">
-                                    {{ day === 'Last' ? t('lastDay') : day }}
-                                </span>
-                                <span v-else>
-                                    {{ mapDayOfWeek(day).slice(0, 3) }}
-                                </span>
+                                {{ day.title.slice(0, 3) }}
                             </v-chip>
-                        </v-list-item-subtitle>
-                    </v-list-item>
+                        </div>
+                    </div>
 
-                    <v-list-item v-if="item.solarDays" lines="3" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-calendar-range</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('days') }}</v-list-item-title>
-                        <v-list-item-subtitle class="pb-2">
+                    <div v-else-if="monthDaySelection.length > 0" class="d-flex flex-column ga-1">
+                        <span class="text-caption text-medium-emphasis">{{ t('days') }}</span>
+                        <div class="d-flex flex-wrap ga-1">
                             <v-chip
-                                v-for="(day, index) in orderedSolarDays"
+                                v-for="(day, index) in monthDaySelection"
                                 :key="index"
-                                :color="chipColor(day)"
-                                density="compact"
+                                size="x-small"
+                                color="primary"
+                                variant="tonal"
+                                label
                             >
-                                <span>{{ mapDayOfWeek(day).slice(0, 3) }}</span>
+                                {{ day === 'Last' ? t('lastDay') : day }}
                             </v-chip>
-                        </v-list-item-subtitle>
-                    </v-list-item>
+                        </div>
+                    </div>
 
-                    <v-list-item v-if="item.time" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon
-                                :icon="item.timespan === 'time' ? 'mdi-clock-start' : 'mdi-clock'"
-                                :color="item.timespan === 'time' ? 'green' : undefined"
-                            />
-                        </template>
-                        <v-list-item-title>
-                            {{ item.timespan === 'time' ? t('startTime') : t('time') }}
-                        </v-list-item-title>
-                        <v-list-item-subtitle>{{ formatTimeValue(item.time) }}</v-list-item-subtitle>
-                    </v-list-item>
+                    <div v-if="item.time" class="detail-row">
+                        <v-icon
+                            size="small"
+                            :icon="['time', 'solar'].includes(item.timespan) ? 'mdi-clock-start' : 'mdi-clock'"
+                            :color="['time', 'solar'].includes(item.timespan) ? 'green-darken-1' : undefined"
+                        />
+                        <span class="text-caption text-medium-emphasis">
+                            {{ ['time', 'solar'].includes(item.timespan) ? t('startTime') : t('time') }}
+                        </span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ formatTimeValue(item.time) }}</span>
+                    </div>
 
-                    <v-list-item v-if="item.timespan === 'time' && item.endTime" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon color="red">mdi-clock-end</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('endTime') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ formatTimeValue(item.endTime) }}</v-list-item-subtitle>
-                    </v-list-item>
+                    <div v-if="item.timespan === 'time' && item.endTime" class="detail-row">
+                        <v-icon size="small" color="red-darken-1">mdi-clock-end</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('endTime') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ formatTimeValue(item.endTime) }}</span>
+                    </div>
 
-                    <v-list-item v-if="item.solarEventTimespanTime" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon
-                                :icon="!item.solarEventStart ? 'mdi-clock-start' : 'mdi-clock-end'"
-                                :color="!item.solarEventStart ? 'green' : 'red'"
-                            />
-                        </template>
-                        <v-list-item-title>
+                    <div v-if="item.solarEvent" class="detail-row">
+                        <v-icon size="small" color="amber-darken-2">mdi-weather-sunset</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('solarEvent') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">
+                            {{ mapSolarEvent(item.solarEvent) }}
+                            <span v-if="item.offset" class="text-caption text-medium-emphasis">
+                                ({{ item.offset > 0 ? `+${item.offset}` : item.offset }}m)
+                            </span>
+                        </span>
+                    </div>
+
+                    <div v-if="item.solarEventTimespanTime" class="detail-row">
+                        <v-icon
+                            size="small"
+                            :icon="!item.solarEventStart ? 'mdi-clock-start' : 'mdi-clock-end'"
+                            :color="!item.solarEventStart ? 'green-darken-1' : 'red-darken-1'"
+                        />
+                        <span class="text-caption text-medium-emphasis">
                             {{ !item.solarEventStart ? t('startTime') : t('endTime') }}
-                        </v-list-item-title>
-                        <v-list-item-subtitle>{{ formatTimeValue(item.solarEventTimespanTime) }}</v-list-item-subtitle>
-                    </v-list-item>
+                        </span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ formatTimeValue(item.solarEventTimespanTime) }}</span>
+                    </div>
 
-                    <v-list-item v-if="item.minutesInterval" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-repeat</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('intervalMinutes') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ item.minutesInterval }}</v-list-item-subtitle>
-                    </v-list-item>
+                    <div v-if="item.timespan === 'solar' && item.solarEventEnd" class="detail-row">
+                        <v-icon size="small" color="red-darken-1">mdi-weather-sunset-down</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('endEvent') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">
+                            {{ mapSolarEvent(item.solarEventEnd) }}
+                            <span v-if="item.offsetEnd" class="text-caption text-medium-emphasis">
+                                ({{ item.offsetEnd > 0 ? `+${item.offsetEnd}` : item.offsetEnd }}m)
+                            </span>
+                        </span>
+                    </div>
 
-                    <v-list-item v-if="item.hourlyInterval" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-repeat</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('intervalHours') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ item.hourlyInterval }}</v-list-item-subtitle>
-                    </v-list-item>
+                    <div v-if="item.minutesInterval" class="detail-row">
+                        <v-icon size="small" class="text-medium-emphasis">mdi-repeat</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('intervalMinutes') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ item.minutesInterval }}</span>
+                    </div>
 
-                    <v-list-item v-if="item.calculatedDurationPretty" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-timer-sand</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('duration') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ item.calculatedDurationPretty }}</v-list-item-subtitle>
-                    </v-list-item>
+                    <div v-if="item.hourlyInterval" class="detail-row">
+                        <v-icon size="small" class="text-medium-emphasis">mdi-repeat</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('intervalHours') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ item.hourlyInterval }}</span>
+                    </div>
 
-                    <v-divider v-if="(item.scheduleType === 'solar' && item.timespan !== false) || item.solarDays" />
-                    <v-list-subheader v-if="item.solarEvent">{{ t('solar') }}</v-list-subheader>
+                    <div v-if="Number(item.dailyInterval) > 1" class="detail-row">
+                        <v-icon size="small" class="text-medium-emphasis">mdi-repeat</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('intervalDays') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ item.dailyInterval }}</span>
+                    </div>
 
-                    <v-list-item v-if="item.solarEvent" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-weather-sunset</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('solarEvent') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ mapSolarEvent(item.solarEvent) }}</v-list-item-subtitle>
-                    </v-list-item>
+                    <div v-if="item.startDate && Number(item.dailyInterval) > 1" class="detail-row">
+                        <v-icon size="small" class="text-medium-emphasis">mdi-calendar-start</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('startDate') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ item.startDate }}</span>
+                    </div>
 
-                    <v-list-item v-if="item.offset" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-plus-minus</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('offset') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ item.offset }}</v-list-item-subtitle>
-                    </v-list-item>
+                    <div v-if="item.calculatedDurationPretty" class="detail-row">
+                        <v-icon size="small" class="text-medium-emphasis">mdi-timer-sand</v-icon>
+                        <span class="text-caption text-medium-emphasis">{{ t('duration') }}</span>
+                        <span class="text-body-2 font-weight-medium ml-auto">{{ item.calculatedDurationPretty }}</span>
+                    </div>
+                </div>
 
-                    <v-list-subheader v-if="item.scheduleType === 'cron'">
-                        {{ t('cron') }}
-                    </v-list-subheader>
-                    <v-list-item v-if="item.scheduleType === 'cron'" lines="two" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon>mdi-code-brackets</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('cronExpression') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ item.startCronExpression }}</v-list-item-subtitle>
-                    </v-list-item>
+                <!-- Upcoming Block -->
+                <div class="bg-surface rounded-lg pa-3 bordered-card d-flex flex-column ga-2">
+                    <div class="text-overline text-medium-emphasis">{{ t('next') }}</div>
 
-                    <v-divider />
-                    <v-list-subheader>{{ t('next') }}</v-list-subheader>
+                    <div v-if="item.primaryTask?.nextDescription" class="d-flex flex-column">
+                        <span class="text-caption text-medium-emphasis">{{ t('nextDescription') }}</span>
+                        <span class="text-body-2 font-weight-medium">{{ item.primaryTask.nextDescription }}</span>
+                    </div>
 
-                    <v-list-item
-                        v-if="item.primaryTask?.nextDescription"
-                        lines="two"
-                        class="prepend-icon-spacing"
-                        @click="$emit('request-status', item)"
-                    >
-                        <template #prepend>
-                            <v-icon :color="item.timespan ? 'green' : ''">mdi-calendar-text</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('nextDescription') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ item.primaryTask?.nextDescription }}</v-list-item-subtitle>
-                    </v-list-item>
-
-                    <v-list-group>
-                        <template #activator="{ props: activatorProps }">
-                            <v-list-item
-                                v-bind="activatorProps"
-                                class="prepend-icon-spacing no-padding-start"
-                                lines="two"
+                    <div v-if="item.primaryTask?.nextLocal" class="d-flex flex-column">
+                        <div class="d-flex align-center justify-space-between">
+                            <span class="text-caption text-medium-emphasis">{{ t('nextDate') }}</span>
+                            <v-btn
+                                v-if="item.primaryTask?.nextDates?.length > 1"
+                                variant="text"
+                                size="x-small"
+                                density="compact"
+                                color="primary"
+                                :append-icon="showNextDates ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                                @click="showNextDates = !showNextDates"
                             >
-                                <template #prepend>
-                                    <v-icon :color="item.timespan ? 'green' : undefined">
-                                        mdi-calendar-arrow-right
-                                    </v-icon>
-                                </template>
-                                <v-list-item-title>{{ t('nextDate') }}</v-list-item-title>
-                                <v-list-item-subtitle>{{ item.primaryTask?.nextLocal }}</v-list-item-subtitle>
-                            </v-list-item>
-                        </template>
-                        <v-list-item
-                            v-for="(date, index) in item.primaryTask?.nextDates"
-                            :key="index"
-                            class="no-padding-start"
-                            lines="two"
-                        >
-                            <v-list-item-subtitle>
-                                <strong>{{ index + 1 }}.&nbsp;&nbsp;</strong>{{ date }}
-                            </v-list-item-subtitle>
-                        </v-list-item>
-                    </v-list-group>
+                                {{ t('nextDates') }}
+                            </v-btn>
+                        </div>
+                        <span class="text-body-2 font-weight-medium">{{ item.primaryTask.nextLocal }}</span>
 
-                    <v-list-item v-if="item.endTask?.nextLocal" lines="two" class="prepend-icon-spacing">
-                        <template #prepend>
-                            <v-icon color="red">mdi-calendar-arrow-right</v-icon>
-                        </template>
-                        <v-list-item-title>{{ t('nextEndDate') }}</v-list-item-title>
-                        <v-list-item-subtitle>{{ item.endTask?.nextLocal }}</v-list-item-subtitle>
-                    </v-list-item>
-                </v-list>
-            </v-row>
+                        <v-expand-transition>
+                            <div v-if="showNextDates && item.primaryTask?.nextDates?.length" class="mt-2 pt-2 border-t d-flex flex-column ga-1">
+                                <div
+                                    v-for="(date, index) in item.primaryTask.nextDates"
+                                    :key="index"
+                                    class="text-caption text-medium-emphasis"
+                                >
+                                    <strong>{{ index + 1 }}.</strong> {{ date }}
+                                </div>
+                            </div>
+                        </v-expand-transition>
+                    </div>
+
+                    <div v-if="item.endTask?.nextLocal" class="d-flex flex-column">
+                        <span class="text-caption text-medium-emphasis">{{ t('nextEndDate') }}</span>
+                        <span class="text-body-2 font-weight-medium text-red-darken-1">{{ item.endTask.nextLocal }}</span>
+                    </div>
+                </div>
+            </div>
         </v-card-text>
     </v-card>
 </template>
@@ -266,10 +292,9 @@
 <script>
 import {
     buildScheduleOutputDisplay,
-    calculateProgressColor,
     calculateProgressValue,
+    formatRemainingTime,
     formatTime,
-    getChipColor,
     sortDaysOfWeek
 } from '../utils/schedule-helpers.mjs'
 
@@ -314,23 +339,64 @@ export default {
         }
     },
     emits: ['edit', 'request-status'],
+    data () {
+        return {
+            showNextDates: false
+        }
+    },
     computed: {
-        orderedDays () {
-            if (!Array.isArray(this.item?.days)) return []
-            if (['monthly', 'yearly'].includes(this.item?.period)) return this.item.days
-            return sortDaysOfWeek(this.item.days, this.firstDayOfWeek)
+        weekdaySelection () {
+            if (Array.isArray(this.item?.solarDays) && this.item.solarDays.length > 0) {
+                return sortDaysOfWeek(this.item.solarDays, this.firstDayOfWeek)
+            }
+            if (Array.isArray(this.item?.days) && !['monthly', 'yearly'].includes(this.item?.period)) {
+                return sortDaysOfWeek(this.item.days, this.firstDayOfWeek)
+            }
+            return []
         },
-        orderedSolarDays () {
-            if (!Array.isArray(this.item?.solarDays)) return []
-            return sortDaysOfWeek(this.item.solarDays, this.firstDayOfWeek)
+        monthDaySelection () {
+            if (Array.isArray(this.item?.days) && ['monthly', 'yearly'].includes(this.item?.period)) {
+                return this.item.days
+            }
+            return []
+        },
+        hasTimingDetails () {
+            return Boolean(
+                this.item.month ||
+                this.weekdaySelection.length > 0 ||
+                this.monthDaySelection.length > 0 ||
+                this.item.time ||
+                this.item.solarEvent ||
+                this.item.solarEventTimespanTime ||
+                this.item.minutesInterval ||
+                this.item.hourlyInterval ||
+                Number(this.item.dailyInterval) > 1 ||
+                this.item.calculatedDurationPretty
+            )
         },
         outputDisplay () {
             return buildScheduleOutputDisplay(this.item, this.customPayloads, this.t)
+        },
+        statusChipColor () {
+            if (this.item?.invalid) return 'red-darken-1'
+            if (this.item?.active) return 'green-darken-1'
+            return 'default'
+        },
+        statusChipLabel () {
+            if (this.item?.invalid) return this.t('invalid')
+            if (this.item?.active) return this.t('active')
+            return this.t('idle')
+        },
+        remainingText () {
+            return formatRemainingTime(this.item?.endTask?.nextDate, this.now)
         }
     },
     methods: {
-        chipColor (day) {
-            return getChipColor(day)
+        mapOutputColor (color) {
+            if (color === 'green') return 'green-darken-1'
+            if (color === 'red') return 'red-darken-1'
+            if (color === 'blue') return 'blue-darken-1'
+            return color || 'primary'
         },
         formatTimeValue (time) {
             return formatTime(time, this.use24HourFormat)
@@ -339,20 +405,36 @@ export default {
             const found = this.solarEvents.find(e => e.value === event)
             return found ? found.title : event
         },
-        mapDayOfWeek (value) {
-            const day = this.daysOfWeek.find(d => d.value === value)
-            return day ? day.title : ''
-        },
         mapMonth (value) {
             const month = this.months.find(m => m.value === value)
             return month ? month.title : ''
         },
         progressValue (item) {
             return calculateProgressValue(item, this.now)
-        },
-        progressColor (item) {
-            return calculateProgressColor(item, this.now)
         }
     }
 }
 </script>
+
+<style scoped>
+.details-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+}
+
+.detail-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+}
+
+.min-width-0 {
+    min-width: 0;
+}
+
+.border-t {
+    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+</style>

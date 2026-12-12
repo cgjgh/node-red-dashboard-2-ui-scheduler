@@ -252,7 +252,7 @@ export function getDefaultUIOptions (props) {
 
 export function isTimespanSchedule (form) {
     if (!form) return false
-    return (form.scheduleType === 'time' && ['daily', 'weekly', 'monthly', 'yearly'].includes(form.period) && form.timespan === 'time') ||
+    return (form.scheduleType === 'time' && ['daily', 'weekly', 'monthly', 'yearly'].includes(form.period) && ['time', 'solar'].includes(form.timespan)) ||
         (form.scheduleType === 'time' && ['minutes', 'hourly'].includes(form.period) && form.timespan === 'duration') ||
         (form.scheduleType === 'solar' && ['duration', 'time', 'solar'].includes(form.timespan)) ||
         (form.scheduleType === 'cron' && form.timespan === 'duration')
@@ -317,6 +317,9 @@ export function createDefaultFormState ({ props = {}, schedules = [], selectedTo
         topic = selectedTopic === 'All' ? props.topics[0] : selectedTopic
     }
 
+    const nowDate = new Date()
+    const localToday = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`
+
     return {
         scheduleId: null,
         name: newName,
@@ -325,6 +328,8 @@ export function createDefaultFormState ({ props = {}, schedules = [], selectedTo
         topic,
         scheduleType,
         period,
+        dailyInterval: 1,
+        startDate: localToday,
         dailyDays: [...orderedDays],
         weeklyDays: ['monday'],
         monthlyDays: [1],
@@ -386,6 +391,8 @@ export function populateFormFromSchedule (baseForm, item, customPayloads = []) {
     form.period = item.period || form.period
 
     if (item.period === 'daily') {
+        form.dailyInterval = item.dailyInterval ? Number(item.dailyInterval) : 1
+        form.startDate = item.startDate || form.startDate
         form.dailyDays = item.days ? [...item.days] : form.dailyDays
     } else if (item.period === 'weekly') {
         form.weeklyDays = item.days ? [...item.days] : form.weeklyDays
@@ -462,11 +469,29 @@ export function validateScheduleForm ({ form, props = {}, schedules = [], curren
             if (form.timespan === 'time' && !form.endTime) {
                 return { alert: true, message: t('endTimeRequired') }
             }
-            const days = getSelectedDays(form)
-            if (!days.length) {
-                return {
-                    alert: true,
-                    message: t('daysRequiredForPeriod', { period: form.period })
+            if (form.timespan === 'solar') {
+                if (!props.defaultLocation) {
+                    return { alert: true, message: t('solarLocationRequired') }
+                }
+                if (!form.solarEventEnd) {
+                    return { alert: true, message: t('solarEventRequired') }
+                }
+                if (!form.offsetEnd && form.offsetEnd !== 0) {
+                    return { alert: true, message: t('solarOffsetRequired') }
+                }
+            }
+            if (form.period === 'daily' && Number(form.dailyInterval) > 1) {
+                const interval = Number(form.dailyInterval)
+                if (!Number.isInteger(interval) || interval < 1 || interval > 365) {
+                    return { alert: true, message: t('periodRequired') }
+                }
+            } else {
+                const days = getSelectedDays(form)
+                if (!days.length) {
+                    return {
+                        alert: true,
+                        message: t('daysRequiredForPeriod', { period: form.period })
+                    }
                 }
             }
         } else if (form.period === 'minutes') {
@@ -569,10 +594,21 @@ export function buildSchedulePayload (form) {
 
         if (['daily', 'weekly', 'monthly', 'yearly'].includes(form.period)) {
             newSchedule.time = form.time
-            newSchedule.days = getSelectedDays(form)
+            if (form.period === 'daily' && Number(form.dailyInterval) > 1) {
+                newSchedule.dailyInterval = Number(form.dailyInterval)
+                if (form.startDate) {
+                    newSchedule.startDate = form.startDate
+                }
+            } else {
+                newSchedule.days = getSelectedDays(form)
+            }
             if (form.timespan === 'time') {
                 newSchedule.timespan = form.timespan
                 newSchedule.endTime = form.endTime
+            } else if (form.timespan === 'solar') {
+                newSchedule.timespan = form.timespan
+                newSchedule.solarEventEnd = form.solarEventEnd
+                newSchedule.offsetEnd = form.offsetEnd
             } else {
                 newSchedule.timespan = false
             }
@@ -672,6 +708,28 @@ export function calculateProgressColor (item, now) {
     const progress = calculateProgressValue(item, now) / 100
     const hue = (progress * 120) / 360
     return hsvToRgb(hue, 1, 1)
+}
+
+export function formatRemainingTime (endIso, now = Date.now()) {
+    if (!endIso) return ''
+    const endMillis = new Date(endIso).getTime()
+    if (!Number.isFinite(endMillis) || !Number.isFinite(now)) {
+        return ''
+    }
+    const diffSec = Math.floor((endMillis - now) / 1000)
+    if (diffSec <= 0) {
+        return ''
+    }
+    if (diffSec < 60) {
+        return `${diffSec}s`
+    }
+    const totalMin = Math.floor(diffSec / 60)
+    const hours = Math.floor(totalMin / 60)
+    const mins = totalMin % 60
+    if (hours > 0) {
+        return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
+    }
+    return `${mins}m`
 }
 
 export function formatTimestampTime (isoDate, use24HourFormat = true, timeZone = '', locale = 'en') {
@@ -787,30 +845,62 @@ export function buildScheduleOverviewDisplay (item, { use24HourFormat = true, ti
     }
 
     if (item.scheduleType === 'time') {
-        if (item.timespan === 'time' && item.time && item.endTime) {
-            const startText = formatTime(item.time, use24HourFormat)
-            const endText = formatTime(item.endTime, use24HourFormat)
-            let suffix = ''
-
+        const getTimePeriodSuffix = () => {
+            if (item.period === 'daily' && Number(item.dailyInterval) > 1) {
+                return t('everyXDays', { count: item.dailyInterval })
+            }
             if (item.period === 'daily' || item.period === 'weekly') {
-                suffix = formatCompactDaysSuffix(item.days, daysOfWeek, t)
-            } else if (item.period === 'monthly' && Array.isArray(item.days) && item.days.length > 0) {
-                suffix = item.days.map(d => d === 'Last' ? t('lastDay') : d).join(', ')
-            } else if (item.period === 'yearly') {
+                return formatCompactDaysSuffix(item.days, daysOfWeek, t)
+            }
+            if (item.period === 'monthly' && Array.isArray(item.days) && item.days.length > 0) {
+                return item.days.map(d => d === 'Last' ? t('lastDay') : d).join(', ')
+            }
+            if (item.period === 'yearly') {
                 const monthTitle = item.month ? t(item.month) : ''
                 const dayTitle = Array.isArray(item.days) && item.days.length > 0 ? item.days[0] : ''
-                suffix = [monthTitle, dayTitle].filter(Boolean).join(' ')
+                return [monthTitle, dayTitle].filter(Boolean).join(' ')
             }
+            return ''
+        }
 
+        if (item.timespan === 'time' && item.time && item.endTime) {
             return {
                 mode: 'structured',
-                startText,
+                startText: formatTime(item.time, use24HourFormat),
                 startSolar: false,
                 startTooltip: '',
-                endText,
+                endText: formatTime(item.endTime, use24HourFormat),
                 endSolar: false,
                 endTooltip: '',
-                suffix
+                suffix: getTimePeriodSuffix()
+            }
+        }
+
+        if (item.timespan === 'solar' && item.time) {
+            const foundSolar = Array.isArray(solarEvents) ? solarEvents.find(e => e.value === item.solarEventEnd) : null
+            const fallbackSolarLabel = foundSolar ? foundSolar.title : t(item.solarEventEnd || '')
+            return {
+                mode: 'structured',
+                startText: formatTime(item.time, use24HourFormat),
+                startSolar: false,
+                startTooltip: '',
+                endText: formatTimestampTime(item.endTask?.nextDate, use24HourFormat, timeZone, locale) || fallbackSolarLabel,
+                endSolar: true,
+                endTooltip: formatSolarTooltip(item.solarEventEnd, item.offsetEnd, solarEvents, t),
+                suffix: getTimePeriodSuffix()
+            }
+        }
+
+        if (item.timespan === false && item.period === 'daily' && Number(item.dailyInterval) > 1 && item.time) {
+            return {
+                mode: 'structured',
+                startText: formatTime(item.time, use24HourFormat),
+                startSolar: false,
+                startTooltip: '',
+                endText: '',
+                endSolar: false,
+                endTooltip: '',
+                suffix: getTimePeriodSuffix()
             }
         }
 
@@ -893,4 +983,124 @@ export function buildScheduleOutputDisplay (item, customPayloads = [], t = (k) =
         startLabel: t('custom'),
         startColor: 'blue'
     }
+}
+
+export function buildFormSummaryPreview (form, {
+    use24HourFormat = true,
+    solarEvents = [],
+    daysOfWeek = [],
+    months = [],
+    customPayloads = [],
+    cronDescription = '',
+    t = (k) => k
+} = {}) {
+    if (!form || typeof form !== 'object') return ''
+
+    const getSolarLabel = (eventKey, offset) => {
+        const found = Array.isArray(solarEvents) ? solarEvents.find(e => e.value === eventKey) : null
+        const label = found ? found.title : t(eventKey || '')
+        const num = Number(offset)
+        if (Number.isFinite(num) && num !== 0) {
+            const sign = num > 0 ? '+' : ''
+            return `${label} (${sign}${num}m)`
+        }
+        return label
+    }
+
+    const formatWeekdays = (days) => {
+        if (!Array.isArray(days) || days.length === 0) return ''
+        if (days.length >= 7) return t('allDays')
+        return formatCompactDaysSuffix(days, daysOfWeek, t)
+    }
+
+    const parts = []
+
+    if (form.scheduleType === 'time') {
+        if (form.period === 'minutes') {
+            parts.push(`${t('intervalMinutes')}: ${form.minutesInterval || '-'}`)
+            if (form.timespan === 'duration' && form.duration) {
+                parts.push(`${form.duration}m`)
+            }
+        } else if (form.period === 'hourly') {
+            parts.push(`${t('intervalHours')}: ${form.hourlyInterval || '-'}`)
+            if (form.timespan === 'duration' && form.duration) {
+                parts.push(`${form.duration}m`)
+            }
+        } else {
+            const startStr = formatTime(form.time, use24HourFormat)
+            if (form.timespan === 'time' && form.endTime) {
+                parts.push(`${startStr} – ${formatTime(form.endTime, use24HourFormat)}`)
+            } else if (form.timespan === 'solar' && form.solarEventEnd) {
+                parts.push(`${startStr} – ${getSolarLabel(form.solarEventEnd, form.offsetEnd)}`)
+            } else if (startStr) {
+                parts.push(startStr)
+            }
+
+            if (form.period === 'daily' && Number(form.dailyInterval) > 1) {
+                parts.push(t('everyXDays', { count: form.dailyInterval }))
+            } else if (form.period === 'daily') {
+                const daysStr = formatWeekdays(form.dailyDays)
+                if (daysStr) parts.push(daysStr)
+            } else if (form.period === 'weekly') {
+                const daysStr = formatWeekdays(form.weeklyDays)
+                if (daysStr) parts.push(daysStr)
+            } else if (form.period === 'monthly' && Array.isArray(form.monthlyDays) && form.monthlyDays.length > 0) {
+                parts.push(form.monthlyDays.map(d => d === 'Last' ? t('lastDay') : d).join(', '))
+            } else if (form.period === 'yearly') {
+                const foundMonth = Array.isArray(months) ? months.find(m => m.value === form.yearlyMonth) : null
+                const monthTitle = foundMonth ? foundMonth.title : t(form.yearlyMonth || '')
+                if (monthTitle && form.yearlyDay) {
+                    parts.push(`${monthTitle} ${form.yearlyDay}`)
+                }
+            }
+        }
+    } else if (form.scheduleType === 'solar') {
+        const startSolar = getSolarLabel(form.solarEvent, form.offset)
+        if (form.timespan === 'solar' && form.solarEventEnd) {
+            parts.push(`${startSolar} – ${getSolarLabel(form.solarEventEnd, form.offsetEnd)}`)
+        } else if (form.timespan === 'time' && form.solarEventTimespanTime) {
+            const clockStr = formatTime(form.solarEventTimespanTime, use24HourFormat)
+            if (form.solarEventStart === false) {
+                parts.push(`${clockStr} – ${startSolar}`)
+            } else {
+                parts.push(`${startSolar} – ${clockStr}`)
+            }
+        } else if (form.timespan === 'duration' && form.duration) {
+            parts.push(`${startSolar} (${form.duration}m)`)
+        } else {
+            parts.push(startSolar)
+        }
+
+        const daysStr = formatWeekdays(form.solarDays)
+        if (daysStr) parts.push(daysStr)
+    } else if (form.scheduleType === 'cron') {
+        if (cronDescription && cronDescription !== '-') {
+            parts.push(cronDescription)
+        } else if (form.cronValue) {
+            parts.push(form.cronValue)
+        }
+        if (form.timespan === 'duration' && form.duration) {
+            parts.push(`${form.duration}m`)
+        }
+    }
+
+    const timespanActive = isTimespanSchedule(form)
+    const outputItem = {
+        timespan: timespanActive ? form.timespan : false,
+        payloadType: form.payloadType,
+        payloadValue: form.payloadType === 'custom'
+            ? (form.customPayloadStart?.id ?? form.customPayloadStart)
+            : form.payloadType,
+        endPayloadValue: form.payloadType === 'custom'
+            ? (form.customPayloadEnd?.id ?? form.customPayloadEnd)
+            : false
+    }
+    const output = buildScheduleOutputDisplay(outputItem, customPayloads, t)
+    if (output.endLabel) {
+        parts.push(`${output.startLabel} → ${output.endLabel}`)
+    } else if (output.startLabel) {
+        parts.push(output.startLabel)
+    }
+
+    return parts.filter(Boolean).join(' · ')
 }

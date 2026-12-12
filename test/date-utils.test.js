@@ -4,6 +4,7 @@ const { describe, it } = require('node:test')
 const {
     formatShortDateTimeWithTZ,
     generateDateSequence,
+    generateDayIntervalSequence,
     getLastWeekday,
     getMaxDaysInMonth,
     getNextTimeOccurrence,
@@ -92,5 +93,21 @@ describe('nodes/lib/date-utils', () => {
         assert.equal(tzAdjusted.getFullYear(), 2026)
         assert.equal(tzAdjusted.getMonth(), 5)
         assert.equal(tzAdjusted.getDate(), 14)
+    })
+
+    it('generates every-X-days sequences preserving wall-clock time across DST (#36)', () => {
+        // America/Chicago spring forward is Mar 8 2026 02:00 CST -> 03:00 CDT
+        const now = new Date('2026-03-07T12:00:00.000Z') // Mar 7 06:00 CST
+        const csv = generateDayIntervalSequence(2, '08:00', 'America/Chicago', '2026-03-07', 1, 3, now)
+        const parsed = parseDateSequence(csv)
+        assert.equal(parsed.isDateSequence, true)
+        assert.equal(parsed.dates.length, 4)
+
+        // Check future occurrences: Mar 7 08:00 CST (14:00Z), Mar 9 08:00 CDT (13:00Z), Mar 11 08:00 CDT (13:00Z)
+        const futureDates = parsed.dates.slice(1)
+        assert.equal(futureDates[0].toISOString(), '2026-03-07T14:00:00.000Z')
+        assert.equal(futureDates[1].toISOString(), '2026-03-09T13:00:00.000Z')
+        assert.equal(futureDates[2].toISOString(), '2026-03-11T13:00:00.000Z')
+        assert.throws(() => generateDayIntervalSequence(0, '08:00', 'UTC'))
     })
 })

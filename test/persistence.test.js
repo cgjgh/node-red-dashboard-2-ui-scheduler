@@ -346,4 +346,78 @@ describe('nodes/lib/persistence', () => {
             fs.rmSync(tmpDir, { recursive: true, force: true })
         }
     })
+
+    it('serialises and deserialises dynamicTopics across restarts (#41)', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-scheduler-topics-'))
+        const node = {
+            id: 'topics-node',
+            storeName: 'local_file_system',
+            closing: false,
+            postponeSerialisation: false,
+            serialisationTimer: null,
+            queuedSerialisationRequest: null,
+            serialisationRequestBusy: null,
+            contextAvailable: false,
+            topics: ['Alpha', 'Beta'],
+            dynamicTopics: true,
+            schedules: [],
+            warn: () => {},
+            error: (msg) => { throw new Error(msg) }
+        }
+
+        try {
+            const emitted = []
+            const stateMap = new Map()
+            const base = {
+                emit: (evt, msg) => emitted.push({ evt, msg }),
+                stores: {
+                    state: {
+                        set (_b, n, _m, key, val) {
+                            stateMap.set(`${n.id}:${key}`, val)
+                        },
+                        getProperty (nodeId, key) {
+                            return stateMap.get(`${nodeId}:${key}`)
+                        }
+                    }
+                }
+            }
+            const RED = {
+                log: { debug: () => {} },
+                util: { generateId: () => 'gen-t' },
+                _: (k) => k
+            }
+            const manager = createPersistenceManager({
+                RED,
+                node,
+                base,
+                persistenceConfig: {
+                    FSAvailable: true,
+                    persistPath: tmpDir,
+                    STORE_NAMES: ['NONE', 'local_file_system']
+                },
+                getTaskRunner: () => null
+            })
+
+            await manager.serialise()
+            const persisted = JSON.parse(fs.readFileSync(manager.getPersistFilePath(), 'utf8'))
+            assert.deepEqual(persisted.topics, ['Alpha', 'Beta'])
+
+            // Reset node state and deserialise
+            node.topics = ['Default']
+            node.dynamicTopics = false
+            await manager.deserialise()
+
+            assert.equal(node.dynamicTopics, true)
+            assert.deepEqual(node.topics, ['Alpha', 'Beta'])
+            assert.deepEqual(stateMap.get(`${node.id}:topics`), ['Alpha', 'Beta'])
+            const loadMsg = emitted.find(e => e.msg.event === 'load')
+            assert.deepEqual(loadMsg.msg.ui_update.topics, ['Alpha', 'Beta'])
+        } finally {
+            if (node.serialisationTimer) {
+                clearTimeout(node.serialisationTimer)
+                node.serialisationTimer = null
+            }
+            fs.rmSync(tmpDir, { recursive: true, force: true })
+        }
+    })
 })

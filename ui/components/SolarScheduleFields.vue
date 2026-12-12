@@ -1,75 +1,60 @@
 <template>
-    <v-row no-gutters class="mt-6">
-        <v-col cols="12" class="d-flex justify-center">
-            <v-label>{{ t('event') }}</v-label>
-        </v-col>
-        <v-col cols="12" class="d-flex justify-center">
+    <v-row dense class="mb-3">
+        <v-col cols="12" sm="7">
             <v-select
                 :model-value="form.solarEvent"
                 :items="solarEvents"
                 :label="t('selectEvent')"
+                variant="outlined"
+                density="comfortable"
                 required
                 :rules="[rules.required]"
                 @update:model-value="$emit('update-field', 'solarEvent', $event)"
             >
                 <template #prepend-inner>
-                    <v-icon>mdi-weather-sunset</v-icon>
+                    <v-icon color="amber-darken-2">mdi-weather-sunset</v-icon>
                 </template>
             </v-select>
         </v-col>
-        <v-col cols="12" class="d-flex justify-center">
-            <v-select
+
+        <v-col cols="12" sm="5">
+            <NumberStepperField
+                dataCy="solar-offset-input"
                 :model-value="form.offset"
-                :items="offsetItems"
                 :label="t('offsetMinutes')"
+                :min="-120"
+                :max="120"
+                :step="5"
+                prepend-inner-icon="mdi-plus-minus"
                 :rules="[rules.requiredNumber]"
+                :presets="[-30, -15, 0, 15, 30]"
                 @update:model-value="$emit('update-field', 'offset', $event)"
-            >
-                <template #prepend-inner>
-                    <v-icon>mdi-plus-minus</v-icon>
-                </template>
-            </v-select>
+            />
         </v-col>
-        <v-col cols="12" class="d-flex justify-center">
-            <v-expansion-panels
-                :model-value="form.solarShowMore"
-                class="my-4"
-                variant="popout"
-                @update:model-value="$emit('update-field', 'solarShowMore', $event)"
-            >
-                <v-expansion-panel :title="t('moreOptions')" value="moreOptions">
-                    <v-expansion-panel-text>
-                        <v-select
-                            :model-value="form.solarDays"
-                            :items="daysOfWeek"
-                            :label="t('selectDays')"
-                            multiple
-                            required
-                            chips
-                            :rules="[rules.required]"
-                            @update:model-value="$emit('update-field', 'solarDays', $event)"
-                        >
-                            <template #prepend-inner>
-                                <v-icon>mdi-calendar-range</v-icon>
-                            </template>
-                            <template #chip="{ item }">
-                                <v-chip :color="chipColor(item.value)" density="comfortable">
-                                    <span>{{ item.title }}</span>
-                                </v-chip>
-                            </template>
-                        </v-select>
-                    </v-expansion-panel-text>
-                </v-expansion-panel>
-            </v-expansion-panels>
+
+        <v-col cols="12" class="mt-1">
+            <DayOfWeekPicker
+                :model-value="form.solarDays"
+                :daysOfWeek="daysOfWeek"
+                :label="t('selectDays')"
+                :error="!form.solarDays || form.solarDays.length === 0"
+                :t="t"
+                @update:model-value="$emit('update-field', 'solarDays', $event)"
+            />
         </v-col>
     </v-row>
 </template>
 
 <script>
-import { getChipColor } from '../utils/schedule-helpers.mjs'
+import DayOfWeekPicker from './DayOfWeekPicker.vue'
+import NumberStepperField from './NumberStepperField.vue'
 
 export default {
     name: 'SolarScheduleFields',
+    components: {
+        DayOfWeekPicker,
+        NumberStepperField
+    },
     props: {
         form: {
             type: Object,
@@ -96,11 +81,6 @@ export default {
             required: true
         }
     },
-    emits: ['update-field'],
-    methods: {
-        chipColor (day) {
-            return getChipColor(day)
-        }
-    }
+    emits: ['update-field']
 }
 </script>

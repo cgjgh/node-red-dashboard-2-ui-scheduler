@@ -192,4 +192,55 @@ describe('nodes/lib/validation', () => {
             payload: null
         }), true)
     })
+
+    it('validates and cleans time-to-solar timespans (#71) and every-X-days dailyInterval (#36)', () => {
+        const timeToSolar = {
+            name: 'MorningToSunset',
+            enabled: true,
+            topic: 'Topic 1',
+            scheduleType: 'time',
+            period: 'daily',
+            days: ['monday', 'friday'],
+            time: '08:00',
+            timespan: 'solar',
+            solarEventEnd: 'sunset',
+            offsetEnd: -10,
+            payloadType: 'true_false'
+        }
+        assert.equal(validateSchedule(mockRed, mockNode, timeToSolar).valid, true)
+        const cleanedSolar = cleanSchedule(mockNode, timeToSolar, () => 'id-ts')
+        assert.equal(cleanedSolar.timespan, 'solar')
+        assert.equal(cleanedSolar.solarEventEnd, 'sunset')
+        assert.equal(cleanedSolar.offsetEnd, -10)
+
+        assert.equal(
+            validateSchedule(mockRed, { ...mockNode, defaultLocation: '' }, timeToSolar).valid,
+            false
+        )
+        assert.equal(
+            validateSchedule(mockRed, mockNode, { ...timeToSolar, solarEventEnd: 'invalidEvent' }).valid,
+            false
+        )
+
+        const everyTwoDays = {
+            name: 'Every2Days',
+            enabled: true,
+            topic: 'Topic 1',
+            scheduleType: 'time',
+            period: 'daily',
+            dailyInterval: 2,
+            startDate: '2026-06-01',
+            time: '09:30',
+            timespan: false,
+            payloadType: true
+        }
+        assert.equal(validateSchedule(mockRed, mockNode, everyTwoDays).valid, true)
+        const cleanedDaily = cleanSchedule(mockNode, everyTwoDays, () => 'id-ed')
+        assert.equal(cleanedDaily.dailyInterval, 2)
+        assert.equal(cleanedDaily.startDate, '2026-06-01')
+        assert.equal(cleanedDaily.days, undefined)
+
+        assert.equal(validateSchedule(mockRed, mockNode, { ...everyTwoDays, dailyInterval: 0 }).valid, false)
+        assert.equal(validateSchedule(mockRed, mockNode, { ...everyTwoDays, startDate: 'bad-date' }).valid, false)
+    })
 })
