@@ -711,6 +711,24 @@ describe('UIScheduler Component', () => {
             cy.get('[data-cy="schedule-row-enable-switch"]').should('be.visible')
         })
 
+        cy.get('[data-cy="schedule-table"] .v-table__wrapper').then(($wrapper) => {
+            const wrapperEl = $wrapper[0]
+            expect(wrapperEl.scrollWidth).to.be.at.most(wrapperEl.clientWidth)
+            const wrapperRight = wrapperEl.getBoundingClientRect().right
+
+            cy.contains('[data-cy="schedule-row"]', 'Compact Row').within(() => {
+                cy.get('[data-cy="schedule-row-enable-switch"]').then(($sw) => {
+                    expect($sw[0].getBoundingClientRect().right).to.be.at.most(wrapperRight)
+                })
+                cy.get('.v-switch__track').then(($track) => {
+                    expect($track[0].getBoundingClientRect().right).to.be.at.most(wrapperRight)
+                })
+                cy.get('.v-switch__thumb').then(($thumb) => {
+                    expect($thumb[0].getBoundingClientRect().right).to.be.at.most(wrapperRight)
+                })
+            })
+        })
+
         cy.contains('[data-cy="schedule-row"]', 'Compact Row').click()
         cy.get('[data-cy="schedule-details-card"]').should('be.visible')
     })

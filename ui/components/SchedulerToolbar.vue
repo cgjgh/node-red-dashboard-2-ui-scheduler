@@ -18,6 +18,7 @@
                 <v-select
                     v-if="uiOptionTopic"
                     data-cy="topic-filter"
+                    class="scheduler-toolbar-select"
                     :model-value="selectedTopic"
                     :items="topicFilterItems"
                     item-title="title"
@@ -36,6 +37,7 @@
                         <div v-bind="tipProps" class="d-flex align-center">
                             <v-switch
                                 data-cy="toggle-all-switch"
+                                class="schedule-enable-switch"
                                 :model-value="anyScheduleEnabled"
                                 :aria-label="t('toggleAllSchedules')"
                                 color="primary"
@@ -53,6 +55,7 @@
                             id="nrdb2-ui-scheduler-new-schedule-button"
                             v-bind="tipProps"
                             data-cy="new-schedule-btn"
+                            class="scheduler-toolbar-btn"
                             color="primary"
                             variant="tonal"
                             rounded="lg"
@@ -71,6 +74,7 @@
                     <template #activator="{ props: menuProps }">
                         <v-btn
                             v-bind="menuProps"
+                            class="scheduler-toolbar-icon-btn"
                             variant="text"
                             density="compact"
                             icon

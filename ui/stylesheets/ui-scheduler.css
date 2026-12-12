@@ -177,3 +177,50 @@
 .nrdb2-ui-scheduler .scheduler-toggle--cols-3 .v-btn:nth-child(n + 4) {
   border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity)) !important;
 }
+
+.nrdb2-ui-scheduler .schedule-action-cell {
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+
+.nrdb2-ui-scheduler .v-btn.quick-edit-btn {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.nrdb2-ui-scheduler .v-switch.schedule-enable-switch {
+  flex: 0 0 auto;
+  width: 48px;
+  min-width: 48px;
+}
+
+.nrdb2-ui-scheduler .v-switch.schedule-enable-switch .v-selection-control {
+  justify-content: center;
+  min-height: 32px;
+}
+
+.nrdb2-ui-scheduler .scheduler-toolbar-select .v-field__input {
+  min-height: 36px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.nrdb2-ui-scheduler .v-btn.scheduler-toolbar-btn {
+  height: 36px;
+  min-height: 36px;
+}
+
+.nrdb2-ui-scheduler .v-btn.scheduler-toolbar-btn.v-btn--icon {
+  width: 36px;
+  min-width: 36px;
+}
+
+.nrdb2-ui-scheduler .v-btn.scheduler-toolbar-icon-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+}

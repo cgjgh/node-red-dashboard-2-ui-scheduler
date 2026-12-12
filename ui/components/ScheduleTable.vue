@@ -16,7 +16,7 @@
     >
         <template #item.name="{ item }">
             <div class="schedule-row-dimmable py-2">
-                <div class="d-flex align-center ga-2">
+                <div class="d-flex align-center flex-wrap ga-2">
                     <v-tooltip v-if="item.invalid" :text="t('invalid')" location="top">
                         <template #activator="{ props: tipProps }">
                             <v-icon v-bind="tipProps" size="small" color="red-darken-1">mdi-alert-circle</v-icon>
@@ -178,7 +178,7 @@
         </template>
 
         <template #item.action="{ item }">
-            <div class="d-inline-flex align-center justify-end ga-1">
+            <div class="schedule-action-cell d-inline-flex align-center justify-end ga-1">
                 <v-tooltip v-if="!item.isStatic && !item.readonly" :text="t('editSchedule')" location="top">
                     <template #activator="{ props: tipProps }">
                         <v-btn
@@ -187,6 +187,7 @@
                             class="quick-edit-btn"
                             icon="mdi-pencil-outline"
                             size="small"
+                            density="compact"
                             variant="text"
                             color="medium-emphasis"
                             :aria-label="t('editSchedule')"
@@ -203,6 +204,7 @@
                 <template v-else>
                     <v-switch
                         data-cy="schedule-row-enable-switch"
+                        class="schedule-enable-switch"
                         :model-value="item.enabled"
                         :disabled="item.invalid"
                         :aria-label="item.name"
