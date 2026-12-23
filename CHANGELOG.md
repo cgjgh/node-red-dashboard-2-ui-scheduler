@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.1](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/compare/v3.5.0...v3.5.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* refresh npm README with flow graphic, badges, and cross-links ([9d1cb6a](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/commit/9d1cb6a6ace9e81fb62b0faea0a2e408b88793a5))
+
 ## [3.5.0](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/compare/v3.4.1...v3.5.0) (2026-12-12)
 
 
