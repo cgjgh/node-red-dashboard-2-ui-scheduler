@@ -36,6 +36,8 @@
     "lint:js": "eslint --ext .js,.vue,.cjs,.mjs .",
     "lint:js:fix": "npm run lint:js -- --fix",
     "test": "node --test",
+    "workbench": "d2-workbench",
+    "dev:nodered": "d2-dev",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs"
@@ -55,6 +57,7 @@
     "vuex": "^4.1.0"
   },
   "devDependencies": {
+    "@cgjgh/node-red-dashboard-2-test-kit": "^0.2.0",
     "@vitejs/plugin-vue": "^5.0.4",
     "cross-env": "^7.0.3",
     "cypress": "^14.2.0",

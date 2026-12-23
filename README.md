@@ -1,11 +1,15 @@
 # Scheduler Node for Node-RED Dashboard
 
+[![npm version](https://img.shields.io/npm/v/%40cgjgh%2Fnode-red-dashboard-2-ui-scheduler)](https://www.npmjs.com/package/@cgjgh/node-red-dashboard-2-ui-scheduler)
+[![CI](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Dashboard 2.0](https://img.shields.io/badge/FlowFuse-Dashboard%202.0-4F46E5)](https://dashboard.flowfuse.com/)
+
 <div style="display: flex; justify-content: center; align-items: center;">
 
 <img src="https://img.shields.io/github/stars/cgjgh/node-red-dashboard-2-ui-scheduler?style=social" alt="GitHub Stars"/>
 <img src="https://img.shields.io/github/forks/cgjgh/node-red-dashboard-2-ui-scheduler?style=social" alt="GitHub Forks"/>
 <img src="https://img.shields.io/github/issues/cgjgh/node-red-dashboard-2-ui-scheduler" alt="GitHub Issues"/>
-<img src="https://img.shields.io/github/license/cgjgh/node-red-dashboard-2-ui-scheduler" alt="GitHub License"/>
 </div>
 <br/>
 This repository contains a Scheduler Node for Node-RED Dashboard 2.0. This node allows you to schedule the injection of payloads from dashboard UI to start flows at specified times or intervals.
@@ -40,6 +44,10 @@ This repository contains a Scheduler Node for Node-RED Dashboard 2.0. This node 
   <img src="https://github.com/cgjgh/node-red-dashboard-2-ui-scheduler/blob/40658aef518f54a6068e5eb9bfc79029e86b4c16/assets/newSchedule.gif?raw=true" alt="Adding New Schedule" style="width: 45%!important; margin: 0 10px;"/>
 </div>
 
+### Node & Flow Overview
+
+![ui-scheduler Node-RED flow overview](https://raw.githubusercontent.com/cgjgh/node-red-dashboard-2-ui-scheduler/main/assets/node-flow.png)
+
 
 ## 📦Installation
 
@@ -55,7 +63,7 @@ Finding this useful? By supporting my Node-RED Dashboard development, you’ll h
 <a href="https://www.buymeacoffee.com/cgjgh" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/arial-blue.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 
 ## 🔒 Remote Access for Node-RED & Dashboard 2.0
-Need secure remote access to your self-hosted Node-RED Editor and Dashboard 2.0 without port forwarding or `settings.js` edits? Check out **[NR Connect](https://app.nr-connect.com/)** — a zero-config Cloudflare Tunnel plugin I built with split Flow Editor security and per-page Dashboard 2.0 access control.
+Need secure remote access to your self-hosted Node-RED Editor and Dashboard 2.0 without port forwarding or `settings.js` edits? Check out **[NR Connect](https://nr-connect.com/)** — a zero-config Cloudflare Tunnel plugin I built with split Flow Editor security and per-page Dashboard 2.0 access control.
 
 ## 💡Usage
 
@@ -67,6 +75,15 @@ Need secure remote access to your self-hosted Node-RED Editor and Dashboard 2.0 
 ## 🌐 Setting Language
  - Edit <code>~/.node-red/settings.js</code> and add/uncomment the following line: <code>lang: 'en'</code> Available languages codes are: <code>en</code>, <code>de</code>, <code>fr</code>, <code>it</code>, <code>nl</code>, <code>es</code>, <code>pl</code>, <code>cs</code>, <code>zh-CN</code>
  - Open the node's configuration dialog and set the desired language for scheduler in the Dashboard 2.0 UI
+
+## More Dashboard 2.0 Nodes
+
+- **[ui-time-range](https://github.com/cgjgh/node-red-dashboard-2-ui-time-range)** — Grafana-style time range selector & auto-refresh toolbar
+- **[ui-map](https://github.com/cgjgh/node-red-dashboard-2-ui-map)** — Native interactive Leaflet map with tracks, geofences, and heatmaps
+- **[ui-media](https://github.com/cgjgh/node-red-dashboard-2-ui-media)** — Image, MJPEG, video, gallery/carousel, and AI/CV overlay viewer
+- **[ui-svg](https://github.com/cgjgh/node-red-dashboard-2-ui-svg)** — Two-way interactive SVG & floorplan widget with declarative bindings
+- **[ui-state-timeline](https://github.com/cgjgh/node-red-dashboard-2-ui-state-timeline)** — State history timeline visualization
+- **[ui-slide-confirm](https://github.com/cgjgh/node-red-dashboard-2-ui-slide-confirm)** — Slide-to-confirm safety control
 
 ## 🙏 Acknowledgements
 
