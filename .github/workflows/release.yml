@@ -70,3 +70,31 @@ jobs:
 
       - name: Publish to npm with provenance
         run: npm publish --provenance --access public
+
+      - name: Refresh Node-RED Flow Library
+        continue-on-error: true
+        shell: bash
+        run: |
+          PKG=$(node -p "require('./package.json').name")
+          VER=$(node -p "require('./package.json').version")
+          echo "Waiting for ${PKG}@${VER} to appear as latest on npm..."
+          for i in $(seq 1 24); do
+            LIVE=$(npm view "${PKG}" dist-tags.latest 2>/dev/null || true)
+            if [ "${LIVE}" = "${VER}" ]; then
+              echo "${PKG}@${VER} is live as latest on npm."
+              break
+            fi
+            sleep 10
+          done
+          COOKIES=$(mktemp)
+          trap 'rm -f "${COOKIES}"' EXIT
+          CSRF=$(curl -fsSL -c "${COOKIES}" https://flows.nodered.org/add/node \
+            | sed -n 's/.*id="add-node-csrf"[^>]*value="\([^"]*\)".*/\1/p')
+          if [ -z "${CSRF}" ]; then
+            echo "Could not extract CSRF token from flows.nodered.org"
+            exit 1
+          fi
+          curl -fsSL -b "${COOKIES}" -X POST https://flows.nodered.org/add/node \
+            --data-urlencode "module=${PKG}" \
+            --data-urlencode "_csrf=${CSRF}"
+          echo ""
